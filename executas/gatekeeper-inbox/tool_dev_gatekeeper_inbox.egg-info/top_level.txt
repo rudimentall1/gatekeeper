@@ -1,3 +1,0 @@
-executa_sdk
-gatekeeper
-gatekeeper_inbox_plugin

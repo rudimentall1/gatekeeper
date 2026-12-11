@@ -1,2 +1,0 @@
-[console_scripts]
-tool-dev-gatekeeper-inbox = gatekeeper_inbox_plugin:main

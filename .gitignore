@@ -9,3 +9,4 @@ dev-manifest.json
 .playwright-mcp/
 *.spec
 gk-*.png
+*.egg-info/
