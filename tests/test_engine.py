@@ -18,6 +18,9 @@ IBAN_A = "DE89 3704 0044 0532 0130 00"
 IBAN_B = "GB82 WEST 1234 5698 7654 32"
 
 
+ESP_UNALIGNED = "mx.google.com; dkim=pass header.i=@mg.example.net; spf=pass; dmarc=fail"
+
+
 def msg(**kw):
     base = {"id": "m1", "source": "gmail", "from": "Billing <billing@utilityco.com>", "reply_to": "", "subject": "Invoice",
             "auth": PASS, "has_headers": True, "text": "", "hidden_text": "", "links": [], "attachments": [], "date": ""}
@@ -162,14 +165,14 @@ class Verdicts(unittest.TestCase):
                  "Prize pool 999 USD. Teams can pay for infrastructure in USDT. Read more on our blog. ")
 
     def test_newsletter_with_crypto_words_and_dmarc_fail_is_not_danger(self):
-        r = analyze(msg(**{"from": "Colosseum <colosseum@ghost.io>", "reply_to": "hello@colosseum.com", "auth": FAIL, "bulk": True,
+        r = analyze(msg(**{"from": "Colosseum <colosseum@ghost.io>", "reply_to": "hello@colosseum.com", "auth": ESP_UNALIGNED, "bulk": True,
                            "subject": "Colosseum Codex", "text": self.NEWS_TEXT * 5, "hidden_text": "preheader " * 900,
                            "links": [{"href": "https://colosseum.com/x", "text": "", "hidden": True}]}), None, now=NOW)
         self.assertEqual(r["verdict"], "ok", r["findings"])
         self.assertEqual(r["hard"], [])
 
     def test_marketing_verify_identity_is_not_credential_request(self):
-        r = analyze(msg(**{"from": "Fasset <hello@discover.fasset.com>", "bulk": True, "subject": "Your $5 in Gold Is Waiting",
+        r = analyze(msg(**{"from": "Fasset <hello@discover.fasset.com>", "bulk": True, "auth": ESP_UNALIGNED, "subject": "Your $5 in Gold Is Waiting",
                            "text": "Verify your identity in the app to claim your first $20 of gold.", "hidden_text": "x" * 536}), None, now=NOW)
         self.assertEqual(r["verdict"], "ok", r["findings"])
         self.assertNotIn("credential_request", codes(r))
@@ -187,6 +190,28 @@ class Verdicts(unittest.TestCase):
         led = taught_ledger()
         chg = analyze(msg(bulk=True, text=f"Amount due: $100.00. Our bank details have changed. IBAN {IBAN_B}"), led, now=NOW)
         self.assertEqual(chg["verdict"], "danger")
+
+    def test_bulk_header_alone_is_not_trusted(self):
+        # sender-controlled header + failed SPF/DKIM/DMARC: no relaxation
+        r = analyze(msg(**{"from": "Shop <a@promo-example.com>", "auth": FAIL, "bulk": True,
+                           "text": "Please pay in USDT today, do not tell anyone. Send USDT now."}), None, now=NOW)
+        self.assertEqual(r["verdict"], "danger", r["findings"])
+        # crypto address + pressure stays a hard rule even in a "newsletter"
+        r = analyze(msg(**{"auth": ESP_UNALIGNED, "bulk": True,
+                           "text": "Urgent: send payment today to 0x52908400098527886E0F7030069857D2E4169EE7"}), None, now=NOW)
+        self.assertEqual(r["verdict"], "danger", r["findings"])
+
+    def test_negation_must_directly_govern_the_request(self):
+        r = analyze(msg(text="Do not delay, send your seed phrase now."), None, now=NOW)
+        self.assertIn("credential_request", codes(r))
+        r = analyze(msg(text="Remember: never share your seed phrase."), None, now=NOW)
+        self.assertNotIn("credential_request", codes(r))
+
+    def test_verify_identity_is_a_weak_signal_not_dropped(self):
+        r = analyze(msg(text="Please verify your identity to continue."), None, now=NOW)
+        self.assertIn("identity_request", codes(r))
+        self.assertNotIn("credential_request", codes(r))
+        self.assertNotEqual(r["verdict"], "danger")
 
     def test_mentioning_a_seed_phrase_is_not_asking_for_it(self):
         r = analyze(msg(text="Reminder: never share your seed phrase. Nobody from us will ask for your private key."), None, now=NOW)

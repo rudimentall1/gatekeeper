@@ -48,7 +48,7 @@ W = {
     "link_text_mismatch": 28, "link_shortener": 12, "link_ip_host": 25, "link_userinfo": 30,
     "link_risky_tld": 6, "link_http_login": 12, "link_hidden": 10, "link_lookalike": 30,
     "link_brand_unofficial": 25, "link_punycode": 30,
-    "urgency": 10, "threat": 18, "credential_request": 32, "secrecy": 15, "payment_pressure": 25, "prize": 18,
+    "urgency": 10, "threat": 18, "credential_request": 32, "identity_request": 12, "secrecy": 15, "payment_pressure": 25, "prize": 18,
     "payment_details_changed": 60, "payment_method_new_for_known_sender": 20,
     "payment_first_seen": 8, "crypto_payment_request": 28, "amount_unusual": 20, "new_sender": 5,
     "attachment_dangerous": 35, "attachment_double_ext": 40, "attachment_macro": 18, "attachment_html": 20,
@@ -243,6 +243,7 @@ def analyze(
         ("urgency", L.URGENCY, "warn"), ("threat", L.THREAT, "warn"),
         ("credential_request", L.CREDENTIALS, "danger"), ("secrecy", L.SECRECY, "warn"),
         ("payment_pressure", L.PAYMENT_PRESSURE, "warn"), ("prize", L.PRIZE, "warn"),
+        ("identity_request", L.IDENTITY, "warn"),
     )
     for code, pats, sev in lex:
         hit = (L.first_directive if code == "credential_request" else L.first_match)(pats, body)
@@ -326,13 +327,15 @@ def analyze(
         "link_lookalike", "link_brand_unofficial", "link_userinfo", "link_ip_host", "link_punycode",
         "payment_details_changed", "attachment_double_ext", "attachment_dangerous", "ai_injection_hidden", "ai_injection",
     )
-    soft = bool(msg.get("bulk")) and not strong
+    # The unsubscribe header is sender-controlled, so it only relaxes things when the
+    # mail also came through a server that passed SPF or DKIM.
+    soft = bool(msg.get("bulk")) and not strong and (auth.get("spf") == "pass" or auth.get("dkim") == "pass")
     if soft:
         for item in f.items:
             c = item["code"]
-            if c in ("hidden_text_present", "link_hidden"):
+            if c in ("hidden_text_present", "link_hidden", "identity_request"):
                 item["severity"], item["weight"] = "info", 0
-            elif c in ("urgency", "threat", "secrecy", "payment_pressure", "prize", "crypto_payment_request"):
+            elif c in ("urgency", "threat", "secrecy", "payment_pressure", "prize"):
                 item["severity"], item["weight"] = "warn", min(item["weight"], 5)
             elif c == "auth_dmarc_fail":
                 item["severity"], item["weight"] = "warn", 10
@@ -348,11 +351,11 @@ def analyze(
         hard.append("lookalike_of_known_sender")
     if f.has("auth_dmarc_fail") and (
             f.has("display_name_brand_spoof", "credential_request", "brand_in_domain_unofficial", "lookalike_brand")
-            or (f.has("payment_pressure") and not soft) or (methods and not soft)):
+            or (f.has("payment_pressure") and not soft) or methods):
         hard.append("failed_authentication_with_bait")
     if f.has("display_name_brand_spoof", "brand_in_domain_unofficial", "lookalike_brand") and (off_brand_link or f.has("credential_request")):
         hard.append("brand_impersonation")
-    if f.has("crypto_payment_request") and f.has("urgency", "threat", "payment_pressure", "secrecy") and not soft:
+    if f.has("crypto_payment_request") and f.has("urgency", "threat", "payment_pressure", "secrecy"):
         hard.append("crypto_under_pressure")
     if f.has("ai_injection_hidden"):
         hard.append("hidden_ai_instructions")

@@ -43,7 +43,7 @@ THREAT = _c(
 )
 
 CREDENTIALS = _c(
-    r"\b(verify|confirm|update|re-?enter|validate)\s+(your\s+)?(password|login|credentials|account\s+details|card\s+(number|details)|billing\s+(info|details))\b",
+    r"\b(verify|confirm|update|re-?enter|validate|input|fill\s+in)\s+(your\s+)?(password|login|credentials|account\s+details|card\s+(number|details)|billing\s+(info|details))\b",
     # A request to hand a secret over. A bare mention ("never share your seed phrase") is not a request.
     r"\b(enter|provide|send|share|type|paste|submit|give|reply\s+with|tell\s+us)\s+(us\s+)?(your\s+|the\s+)?(otp|one[- ]time\s+(code|password)|verification\s+code|pin|cvv|cvc|ssn|social\s+security|(seed|recovery|secret)\s+phrase|private\s+key|12[- ]word)\b",
     r"\b(import|restore|validate|verify|sync)\s+(your\s+)?wallet\b.{0,40}\b(seed|recovery|secret)\s+phrase\b",
@@ -51,6 +51,11 @@ CREDENTIALS = _c(
     r"\b(contrase[nñ]a|c[oó]digo\s+de\s+verificaci[oó]n)\b.*\b(confirm|verific|actualiz|introduc)\w*",
     r"\b(passwort|best[aä]tigungscode|tan)\b.*\b(best[aä]tigen|eingeben|aktualisieren)\b",
     r"\b(mot\s+de\s+passe|code\s+de\s+v[eé]rification)\b.*\b(confirmer|saisir|mettre\s+[aà]\s+jour)\b",
+)
+
+IDENTITY = _c(
+    r"\b(verify|confirm|validate)\s+(your\s+)?identity\b",
+    r"\b(подтвердите|подтвердить)\s+(свою\s+)?(личность)\b",
 )
 
 SECRECY = _c(
@@ -114,8 +119,10 @@ def first_match(patterns, text: str):
     return None
 
 
-_NEGATION = re.compile(
-    r"\b(never|not|no\s+one|nobody|won't|will\s+not|don't|dont|cannot|can't|без|никогда|никому|не)\b|n't\b",
+# The negation must sit directly before the verb it governs ("never share ...").
+_NEGATION_BEFORE = re.compile(
+    r"(\bnever|\bdo\s+not|\bdon't|\bdont|\bmust\s+not|\bshould\s+not|\bshouldn't|\bcannot|\bcan't|\bwon't|"
+    r"\bне|\bникогда\s+не)\s+(ever\s+)?(to\s+)?$",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -125,7 +132,7 @@ def first_directive(patterns, text: str):
     ("never share your seed phrase" is a warning, not a request)."""
     for p in patterns:
         for m in p.finditer(text):
-            if _NEGATION.search(text[max(0, m.start() - 40):m.start()]):
+            if _NEGATION_BEFORE.search(text[max(0, m.start() - 30):m.start()]):
                 continue
             return m.group(0).strip()[:80]
     return None
