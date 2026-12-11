@@ -7,17 +7,36 @@
   "tool_id": "tool-dev-gatekeeper-inbox",
   "type": "python",
   "distribution": {
-    "active": "local",
+    "active": "binary",
     "profiles": {
-      "local": { "type": "local", "supports_protocol": true },
+      "local": {
+        "type": "local",
+        "supports_protocol": true
+      },
       "binary": {
         "type": "binary",
         "supports_protocol": true,
         "binary_artifacts": {
-          "linux-x86_64": { "path": "dist/gatekeeper-inbox-{version}-linux-x86_64.tar.gz", "entrypoint": "gatekeeper-inbox", "format": "tar.gz" },
-          "windows-x86_64": { "path": "dist/gatekeeper-inbox-{version}-windows-x86_64.zip", "entrypoint": "gatekeeper-inbox.exe", "format": "zip" },
-          "darwin-arm64": { "path": "dist/gatekeeper-inbox-{version}-darwin-arm64.tar.gz", "entrypoint": "gatekeeper-inbox", "format": "tar.gz" },
-          "darwin-x86_64": { "path": "dist/gatekeeper-inbox-{version}-darwin-x86_64.tar.gz", "entrypoint": "gatekeeper-inbox", "format": "tar.gz" }
+          "linux-x86_64": {
+            "path": "dist/gatekeeper-inbox-{version}-linux-x86_64.tar.gz",
+            "entrypoint": "gatekeeper-inbox",
+            "format": "tar.gz"
+          },
+          "windows-x86_64": {
+            "path": "dist/gatekeeper-inbox-{version}-windows-x86_64.zip",
+            "entrypoint": "gatekeeper-inbox.exe",
+            "format": "zip"
+          },
+          "darwin-arm64": {
+            "path": "dist/gatekeeper-inbox-{version}-darwin-arm64.tar.gz",
+            "entrypoint": "gatekeeper-inbox",
+            "format": "tar.gz"
+          },
+          "darwin-x86_64": {
+            "path": "dist/gatekeeper-inbox-{version}-darwin-x86_64.tar.gz",
+            "entrypoint": "gatekeeper-inbox",
+            "format": "tar.gz"
+          }
         }
       }
     }

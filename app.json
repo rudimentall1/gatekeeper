@@ -9,5 +9,15 @@
     "gatekeeper-inbox": {
       "path": "./executas/gatekeeper-inbox"
     }
-  }
+  },
+  "logo_url": "https://raw.githubusercontent.com/rudimentall1/gatekeeper/main/assets/listing/logo.png",
+  "cover_url": "https://raw.githubusercontent.com/rudimentall1/gatekeeper/main/assets/listing/00-cover.png",
+  "screenshots": [
+    "https://raw.githubusercontent.com/rudimentall1/gatekeeper/main/assets/listing/1-phishing-danger.png",
+    "https://raw.githubusercontent.com/rudimentall1/gatekeeper/main/assets/listing/2-ai-injection-danger.png",
+    "https://raw.githubusercontent.com/rudimentall1/gatekeeper/main/assets/listing/3-bill-ok.png"
+  ],
+  "homepage_url": "https://github.com/rudimentall1/gatekeeper",
+  "support_url": "https://github.com/rudimentall1/gatekeeper/issues",
+  "privacy_url": "https://github.com/rudimentall1/gatekeeper/blob/main/PRIVACY.md"
 }
