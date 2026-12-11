@@ -1,0 +1,8 @@
+{
+  "$schema": "anna-app-identity/v1",
+  "host": "https://anna.partners",
+  "app_id": 1198,
+  "slug": "gatekeeper-inbox",
+  "handle": "verigate-authority",
+  "first_published_at": "2026-12-11T14:45:39.573Z"
+}

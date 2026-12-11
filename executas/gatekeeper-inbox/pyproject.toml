@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tool-dev-gatekeeper-inbox"
+version = "0.1.0"
+description = "Gatekeeper: rule-based inbox protection for Anna"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+"tool-dev-gatekeeper-inbox" = "gatekeeper_inbox_plugin:main"
+
+[tool.setuptools]
+py-modules = ["gatekeeper_inbox_plugin"]
+packages = ["gatekeeper", "executa_sdk"]

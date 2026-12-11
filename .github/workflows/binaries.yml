@@ -1,0 +1,28 @@
+name: executa-binaries
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, target: linux-x86_64 }
+          - { os: macos-14, target: darwin-arm64 }
+          - { os: macos-13, target: darwin-x86_64 }
+          - { os: windows-latest, target: windows-x86_64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install pyinstaller
+      - run: python -I -m unittest discover -s tests
+        env: { PYTHONPATH: executas/gatekeeper-inbox }
+      - run: python tools/package_binary.py ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gatekeeper-inbox-${{ matrix.target }}
+          path: executas/gatekeeper-inbox/dist/*

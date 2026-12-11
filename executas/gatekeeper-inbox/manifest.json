@@ -1,0 +1,199 @@
+{
+  "name": "gatekeeper-inbox",
+  "display_name": "Gatekeeper",
+  "version": "0.1.0",
+  "description": "Checks every message that asks for your money or action. Reads your Gmail (read-only, via Anna's Google authorization), spots fake senders, changed bank details and hidden instructions aimed at AI assistants, and turns real bills into deadlines. Rules run locally at zero AI cost.",
+  "author": "rudimentall1",
+  "icon": "🛡️",
+  "category": "security",
+  "license": "MIT",
+  "host_capabilities": [
+    "llm.sample"
+  ],
+  "credentials": [
+    {
+      "name": "GMAIL_ACCESS_TOKEN",
+      "display_name": "Google (Gmail, read-only)",
+      "description": "Connect Google once in Anna > Settings > Authorizations. Used only to read messages for the scan; never stored.",
+      "required": false,
+      "sensitive": true
+    }
+  ],
+  "tools": [
+    {
+      "name": "gk_status",
+      "description": "Connection and state summary: is Google connected, ledger size, open tasks, last scan.",
+      "timeout": 20,
+      "parameters": []
+    },
+    {
+      "name": "gk_scan_inbox",
+      "description": "Scan recent Gmail (read-only), analyse each message with deterministic rules and return what needs attention. Zero AI cost.",
+      "timeout": 120,
+      "parameters": [
+        {
+          "name": "days",
+          "type": "integer",
+          "description": "How many days back to scan (1-30).",
+          "required": false,
+          "default": 14
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "description": "Maximum messages to examine (10-100).",
+          "required": false,
+          "default": 60
+        }
+      ]
+    },
+    {
+      "name": "gk_check_text",
+      "description": "Check pasted message text (plain, HTML or raw with headers). Nothing is saved.",
+      "timeout": 30,
+      "parameters": [
+        {
+          "name": "text",
+          "type": "string",
+          "description": "The message to check.",
+          "required": true
+        },
+        {
+          "name": "sender",
+          "type": "string",
+          "description": "Optional From address if not in the text.",
+          "required": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "gk_ledger",
+      "description": "Read or edit the personal ledger of known senders and verified payment details.",
+      "timeout": 30,
+      "parameters": [
+        {
+          "name": "action",
+          "type": "string",
+          "description": "get | confirm | replace_methods | forget",
+          "required": true
+        },
+        {
+          "name": "domain",
+          "type": "string",
+          "description": "Sender domain.",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Display name.",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "Sender address.",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "methods_json",
+          "type": "string",
+          "description": "JSON array of {kind,key,mask} payment methods.",
+          "required": false,
+          "default": "[]"
+        }
+      ]
+    },
+    {
+      "name": "gk_tasks",
+      "description": "Manage bill and deadline tasks.",
+      "timeout": 30,
+      "parameters": [
+        {
+          "name": "action",
+          "type": "string",
+          "description": "list | add | done | undo | delete",
+          "required": true
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Task id.",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "description": "Task title (add).",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "due",
+          "type": "string",
+          "description": "YYYY-MM-DD (add).",
+          "required": false,
+          "default": ""
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "description": "Amount (add).",
+          "required": false
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "description": "Currency code (add).",
+          "required": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "gk_dismiss",
+      "description": "Hide a scanned message from the Today list.",
+      "timeout": 20,
+      "parameters": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Gmail message id.",
+          "required": true
+        },
+        {
+          "name": "undo",
+          "type": "boolean",
+          "description": "Restore instead of hide.",
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "name": "gk_explain",
+      "description": "Ask the Anna host LLM to explain already-computed findings in plain language. Advisory only: cannot change the verdict. Uses Anna AI credits.",
+      "timeout": 60,
+      "parameters": [
+        {
+          "name": "result_json",
+          "type": "string",
+          "description": "A result object returned by a Gatekeeper check (JSON).",
+          "required": true
+        },
+        {
+          "name": "language",
+          "type": "string",
+          "description": "Reply language code, e.g. en, ru.",
+          "required": false,
+          "default": "en"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "anna-executas-lock/v1",
+  "host": "https://anna.partners",
+  "executas": {
+    "gatekeeper-inbox": {
+      "tool_id": "tool-verigate-authority-gatekeeper-inbox-qhmxxwda",
+      "path": "./executas/gatekeeper-inbox",
+      "source": "working"
+    }
+  }
+}

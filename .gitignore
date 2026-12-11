@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+build/
+.venv/
+executas/gatekeeper-inbox/.venv/
+executas/gatekeeper-inbox/dist/
+dev.log
+dev-manifest.json
+.playwright-mcp/
+*.spec
+gk-*.png

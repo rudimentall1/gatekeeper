@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gatekeeper</title>
+<style>
+:root{
+  --bg:#f6f7f9;--surface:#fff;--surface2:#f0f2f5;--text:#14171f;--muted:#5d6676;--line:#e1e5ec;
+  --accent:#2457d6;--accent-ink:#fff;
+  --danger:#c62828;--danger-bg:#fdecec;--check:#a15c00;--check-bg:#fff4df;--ok:#17703a;--ok-bg:#e7f6ec;
+  --radius:12px;--shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f1218;--surface:#171b24;--surface2:#1e2330;--text:#eceff5;--muted:#9aa4b6;--line:#2a3142;
+  --accent:#6b94ff;--accent-ink:#0b1020;--danger:#ff7b7b;--danger-bg:#3a1b1d;--check:#ffbf5e;--check-bg:#3a2d12;--ok:#5fd68a;--ok-bg:#15301f;--shadow:none}
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh}
+button,input,textarea{font:inherit;color:inherit}
+.app{max-width:680px;margin:0 auto;padding:0 16px 40px}
+header{display:flex;align-items:center;gap:10px;padding:16px 0 8px}
+header h1{font-size:19px;margin:0;letter-spacing:-.01em}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700}
+.spacer{flex:1}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+.pill.on{color:var(--ok);background:var(--ok-bg);border-color:transparent}
+.lang{background:none;border:1px solid var(--line);border-radius:8px;padding:3px 8px;cursor:pointer;color:var(--muted);font-size:12px}
+.tagline{color:var(--muted);margin:0 0 12px;font-size:13px}
+nav{display:flex;gap:4px;background:var(--surface2);padding:4px;border-radius:12px;margin-bottom:14px;position:sticky;top:0;z-index:5}
+nav button{flex:1;border:0;background:none;padding:8px 4px;border-radius:9px;cursor:pointer;color:var(--muted);font-weight:600;font-size:14px}
+nav button[aria-selected=true]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+nav .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;line-height:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
+.card.danger{border-left:5px solid var(--danger)}.card.check{border-left:5px solid var(--check)}.card.ok{border-left:5px solid var(--ok)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px}
+.tag.danger{background:var(--danger-bg);color:var(--danger)}.tag.check{background:var(--check-bg);color:var(--check)}.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.tag.kind{background:var(--surface2);color:var(--muted);font-weight:600}
+.subj{font-weight:650;margin:6px 0 2px;overflow-wrap:anywhere}
+.from{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.headline{margin:8px 0 0;font-size:14px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:14px}
+.btn:hover{background:var(--surface2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.small{padding:5px 9px;font-size:13px}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.dangerbtn{color:var(--danger)}
+.muted{color:var(--muted)}.small{font-size:13px}
+.summary{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.hero{text-align:center;padding:26px 16px}
+.hero h2{margin:8px 0}
+.hero ol{text-align:left;display:inline-block;margin:10px 0;padding-left:20px}
+textarea,input[type=text],input[type=date]{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface);resize:vertical}
+textarea{min-height:150px}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{border:1px solid var(--line);background:var(--surface2);border-radius:99px;padding:4px 10px;font-size:13px;cursor:pointer}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--bg);width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+ul.finds{list-style:none;padding:0;margin:8px 0}
+ul.finds li{padding:8px 10px;border-radius:8px;margin-bottom:6px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);font-size:14px}
+ul.finds li.danger{border-left-color:var(--danger)}ul.finds li.warn{border-left-color:var(--check)}ul.finds li.info{border-left-color:var(--ok)}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:16px 0 4px}
+.err{background:var(--danger-bg);color:var(--danger);padding:10px 12px;border-radius:10px;margin:8px 0}
+.note{background:var(--surface2);padding:8px 10px;border-radius:8px;font-size:13px;color:var(--muted);margin:8px 0}
+.ai{background:var(--surface2);border-radius:10px;padding:10px 12px;margin-top:8px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+footer{margin-top:24px;color:var(--muted);font-size:12px;text-align:center}
+.task.done .ttl{text-decoration:line-through;opacity:.6}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<div class="app" id="root"></div>
+<script src="anna-tool-ids.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
