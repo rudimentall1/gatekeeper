@@ -11,9 +11,11 @@ import asyncio
 import copy
 import json
 import os
+import re
 import signal
 import sys
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -79,7 +81,8 @@ MANIFEST = {
          "parameters": [_p("text", "string", "The message to check.", True), _p("sender", "string", "Optional From address if not in the text.", False, "")]},
         {"name": "gk_ledger", "description": "Read or edit the personal ledger of known senders and verified payment details.", "timeout": 30,
          "parameters": [_p("action", "string", "get | confirm | replace_methods | forget", True), _p("domain", "string", "Sender domain.", False, ""),
-                        _p("name", "string", "Display name.", False, ""), _p("email", "string", "Sender address.", False, ""), _p("methods_json", "string", "JSON array of {kind,key,mask} payment methods.", False, "[]")]},
+                        _p("name", "string", "Display name.", False, ""), _p("email", "string", "Sender address.", False, ""), _p("methods_json", "string", "JSON array of {kind,key,mask} payment methods.", False, "[]"),
+                        _p("approval", "string", "One-time token created by a click in the Gatekeeper app window. Required for confirm, replace_methods and forget; agents cannot create it.", False, "")]},
         {"name": "gk_tasks", "description": "Manage bill and deadline tasks.", "timeout": 30,
          "parameters": [_p("action", "string", "list | add | done | undo | delete", True), _p("id", "string", "Task id.", False, ""), _p("title", "string", "Task title (add).", False, ""),
                         _p("due", "string", "YYYY-MM-DD (add).", False, ""), _p("amount", "number", "Amount (add).", False), _p("currency", "string", "Currency code (add).", False, "")]},
@@ -103,6 +106,9 @@ class _Aps:
 
     async def save(self, key: str, value, etag):
         await _storage.set(key, value, scope="app", if_match=etag, timeout=10.0)
+
+    async def delete(self, key: str):
+        await _storage.delete(key, scope="app", timeout=10.0)
 
     async def update(self, key: str, default, fn, attempts: int = 4):
         last = None
@@ -130,6 +136,9 @@ class _Memory:
 
     async def save(self, key, value, etag):
         self.d[key] = copy.deepcopy(value)
+
+    async def delete(self, key):
+        self.d.pop(key, None)
 
     async def update(self, key, default, fn, attempts=4):
         new = fn(copy.deepcopy(self.d.get(key, default)))
@@ -209,6 +218,22 @@ def _scan_blocking(token: str, days: int, limit: int, ledger: dict, now: datetim
         if r["verdict"] != "ok" or L.first_match(L.BILL_WORDS, probe) or P.find_amounts(probe):
             cand.append(m["id"])
     cand = cand[:30]
+    sent_cache: dict[str, bool] = {}
+
+    def corresponded(addr: str) -> bool:
+        """Has the user ever written to this address? (bounded number of lookups per scan)"""
+        addr = (addr or "").lower()
+        if addr not in sent_cache:
+            if len(sent_cache) >= 20:
+                return False
+            try:
+                sent_cache[addr] = gmail.has_sent_to(token, addr)
+            except gmail.GmailError as exc:
+                if exc.kind in ("scope", "auth"):
+                    raise
+                sent_cache[addr] = False
+        return sent_cache[addr]
+
     final = dict(prelim)
     for g in gmail.fetch_many(lambda i: gmail.get_full(token, i), cand):
         m = gmail.to_message(g)
@@ -220,8 +245,14 @@ def _scan_blocking(token: str, days: int, limit: int, ledger: dict, now: datetim
     for m, _stale in ordered:
         r = analyze(m, work, user_emails=[me], now=now)
         if r["learn"]:
-            LG.learn(work, domain=r["from"]["domain"], email=r["from"]["email"], name=r["from"]["name"],
-                     now=_iso(now), facts={"methods": r["facts"]["methods"], "amount": r["facts"]["amount"]}, trust=True)
+            # A clean, authenticated message is not enough on its own: anyone can
+            # register a domain and send one. Trust a NEW sender only after the user
+            # has written to them before, or clicked "Trust this sender".
+            if r["known_sender"] or corresponded(r["from"]["email"]):
+                LG.learn(work, domain=r["from"]["domain"], email=r["from"]["email"], name=r["from"]["name"],
+                         now=_iso(now), facts={"methods": r["facts"]["methods"], "amount": r["facts"]["amount"]}, trust=True)
+            else:
+                r["trust_offer"] = True
         results.append(r)
     results.sort(key=priority_key)
     return {"results": results, "ledger": work, "stats": {"listed": len(ids), "analysed": len(results), "deep": len(cand), "account": me}}
@@ -306,6 +337,26 @@ async def tool_check_text(args: dict, creds: dict) -> dict:
     return _ok({"result": r})
 
 
+K_APPROVE = "gk:approve:"
+APPROVAL_MAX_AGE_S = 600  # generous: iframe and agent clocks may differ
+
+
+async def _consume_approval(args: dict, action: str, domain: str) -> bool:
+    nonce = str(args.get("approval") or "")
+    if not re.fullmatch(r"[A-Za-z0-9-]{16,64}", nonce):
+        return False
+    key = K_APPROVE + nonce
+    rec, _ = await STORE.load(key, None)
+    if rec is None:
+        return False
+    await STORE.delete(key)  # single use, even if it turns out not to match
+    try:
+        age = abs(time.time() - float(rec.get("ts", 0)) / 1000.0)
+    except (TypeError, ValueError, AttributeError):
+        return False
+    return rec.get("action") == action and rec.get("domain") == domain and age <= APPROVAL_MAX_AGE_S
+
+
 async def tool_ledger(args: dict, creds: dict) -> dict:
     action = args.get("action")
     domain = str(args.get("domain") or "").strip().lower()
@@ -322,6 +373,13 @@ async def tool_ledger(args: dict, creds: dict) -> dict:
         methods = [{"kind": str(m["kind"])[:12], "key": str(m["key"])[:40], "mask": str(m["mask"])[:40]} for m in methods][:8]
     except (ValueError, KeyError, TypeError):
         return _fail("invalid_arguments", "methods_json must be a JSON array of {kind,key,mask}")
+
+    # These actions change what Gatekeeper trusts, so they need a click in the app
+    # window. The UI writes a one-time record under gk:approve:<nonce>; a chat/agent
+    # tool call (which may be steered by email text) cannot create one.
+    if not await _consume_approval(args, action, domain):
+        return _fail("approval_required", "Changing the ledger needs a confirmation click inside the Gatekeeper app window. "
+                     "Ask the user to open Gatekeeper and use the button there.")
 
     def mut(led):
         led = LG.normalise(led)

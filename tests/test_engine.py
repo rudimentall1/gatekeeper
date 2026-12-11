@@ -196,12 +196,22 @@ class Verdicts(unittest.TestCase):
 
 
 class GmailConvert(unittest.TestCase):
+    def test_forged_only_auth_is_treated_as_unauthenticated(self):
+        g = {"id": "x", "payload": {"headers": [{"name": "From", "value": "A <a@x.com>"},
+             {"name": "Authentication-Results", "value": "attacker.example; dmarc=pass"}], "mimeType": "text/plain", "body": {}}}
+        m = gmail.to_message(g)
+        self.assertEqual(m["auth"], "")
+        r = analyze(m, LG.new_ledger())
+        self.assertFalse(r["authenticated"])
+        self.assertIn("auth_missing", [f["code"] for f in r["findings"]])
+
     def test_to_message(self):
         def b64(s):
             return base64.urlsafe_b64encode(s.encode()).decode().rstrip("=")
         g = {"id": "abc", "threadId": "t", "snippet": "Invoice due", "internalDate": "1803000000000", "payload": {
             "headers": [{"name": "From", "value": "A <a@x.com>"}, {"name": "Subject", "value": "Hi"},
-                        {"name": "Authentication-Results", "value": "mx; dmarc=pass"}, {"name": "Authentication-Results", "value": "mx2; spf=pass"}],
+                        {"name": "Authentication-Results", "value": "evil.example; dmarc=pass; spf=pass"},
+                        {"name": "Authentication-Results", "value": "mx.google.com; dmarc=fail; spf=pass"}],
             "mimeType": "multipart/mixed", "parts": [
                 {"mimeType": "text/html", "body": {"data": b64('<p>Pay <a href="http://e.com">e.com</a></p><span style="display:none">secret</span>')}},
                 {"mimeType": "application/pdf", "filename": "inv.pdf", "body": {}},
@@ -209,8 +219,9 @@ class GmailConvert(unittest.TestCase):
         m = gmail.to_message(g)
         self.assertEqual(m["attachments"], ["inv.pdf"])
         self.assertTrue(m["has_headers"])
-        self.assertIn("dmarc=pass", m["auth"])
-        self.assertIn("spf=pass", m["auth"])
+        # only the header stamped by Gmail's own server counts; the forged "pass" is ignored
+        self.assertIn("dmarc=fail", m["auth"])
+        self.assertNotIn("evil.example", m["auth"])
         self.assertEqual(m["links"][0]["href"], "http://e.com")
         self.assertIn("secret", m["hidden_text"])
         self.assertNotIn("secret", m["text"])

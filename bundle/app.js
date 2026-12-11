@@ -142,14 +142,26 @@ async function addTask(r) {
   if (res.ok) refreshTasks().then(render);
   render();
 }
+// Ledger edits change what Gatekeeper trusts, so the executa only accepts them with a
+// one-time record that this window writes on a click (an agent tool call cannot).
+async function ledgerEdit(action, domain, extra = {}) {
+  const approval = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-${Math.random().toString(16).slice(2)}`);
+  try {
+    await state.anna.storage.set({ key: `gk:approve:${approval}`, value: { action, domain, ts: Date.now() } });
+  } catch (e) {
+    return { ok: false, error: { code: "generic", message: String((e && e.message) || e) } };
+  }
+  return call("gk_ledger", { action, domain, approval, ...extra });
+}
+
 async function trustSender(r) {
-  const res = await call("gk_ledger", { action: "confirm", domain: r.from.domain, name: r.from.name || "", email: r.from.email || "", methods_json: JSON.stringify(r.facts?.methods || []) });
+  const res = await ledgerEdit("confirm", r.from.domain, { name: r.from.name || "", email: r.from.email || "", methods_json: JSON.stringify(r.facts?.methods || []) });
   cur().notice = res.ok ? t().detail.trustDone : errText(res.error);
   if (res.ok) refreshPeople();
   render();
 }
 async function confirmNewDetails(r) {
-  const res = await call("gk_ledger", { action: "replace_methods", domain: r.from.domain, methods_json: JSON.stringify(r.facts?.methods || []) });
+  const res = await ledgerEdit("replace_methods", r.from.domain, { methods_json: JSON.stringify(r.facts?.methods || []) });
   cur().notice = res.ok ? t().detail.confirmNewDone : errText(res.error);
   if (res.ok) refreshPeople();
   render();
@@ -288,7 +300,7 @@ function viewPeople() {
       h("div", { class: "small", style: "margin-top:6px" }, s.methods?.length ? s.methods.map((m) => h("div", { class: "mono" }, `${m.kind.toUpperCase()} ${m.mask}`)) : h("span", { class: "muted" }, T.noMethods)),
       state.confirmForget === s.domain
         ? h("div", { class: "row", style: "margin-top:8px" }, h("span", { class: "small" }, fmt(T.forgetAsk, { d: s.domain })),
-            h("button", { class: "btn small dangerbtn", onclick: async () => { await call("gk_ledger", { action: "forget", domain: s.domain }); state.confirmForget = null; await refreshPeople(); render(); } }, T.yes),
+            h("button", { class: "btn small dangerbtn", onclick: async () => { await ledgerEdit("forget", s.domain); state.confirmForget = null; await refreshPeople(); render(); } }, T.yes),
             h("button", { class: "btn small", onclick: () => { state.confirmForget = null; render(); } }, T.no))
         : h("button", { class: "btn small", style: "margin-top:8px", onclick: () => { state.confirmForget = s.domain; render(); } }, T.forget)));
   });
@@ -373,7 +385,7 @@ function detailBody(r, { inline = false } = {}) {
   const acts = h("div", { class: "row", style: "margin-top:14px" });
   if (st && r.id) {
     if (r.verdict === "ok" && r.kind === "bill" && !st.taskDone) acts.append(h("button", { class: "btn small", onclick: () => addTask(r) }, D.addTask));
-    if (r.verdict === "check" && r.from?.domain && !r.known_sender) acts.append(h("button", { class: "btn small", onclick: () => trustSender(r) }, D.trust));
+    if (r.verdict !== "danger" && r.from?.domain && !r.known_sender && (r.verdict === "check" || r.trust_offer)) acts.append(h("button", { class: "btn small", onclick: () => trustSender(r) }, D.trust));
     if (r.hard?.includes("payment_details_changed") && r.from?.domain) {
       acts.append(h("div", { style: "width:100%" }, h("button", { class: "btn small dangerbtn", onclick: () => confirmNewDetails(r) }, D.confirmNew), h("div", { class: "small muted" }, D.confirmNewHelp)));
     }

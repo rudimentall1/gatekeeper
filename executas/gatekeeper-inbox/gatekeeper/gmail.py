@@ -20,6 +20,8 @@ from .textutil import b64url_decode, parse_html
 
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 _HDRS = ("From", "Reply-To", "Subject", "Date", "Authentication-Results", "Return-Path", "List-Unsubscribe")
+TRUSTED_AUTHSERV = "mx.google.com"
+_ADDR_OK = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,190}$")
 
 
 class GmailError(Exception):
@@ -75,6 +77,14 @@ def list_ids(token: str, query: str, limit: int) -> list[str]:
     return ids[:limit]
 
 
+def has_sent_to(token: str, email: str) -> bool:
+    """True if the user has ever written to this address (prior interaction)."""
+    if not _ADDR_OK.match(email or ""):
+        return False
+    data = _request(token, "/messages", [("q", f"in:sent to:{email}"), ("maxResults", "1")])
+    return bool(data.get("messages"))
+
+
 def get_metadata(token: str, mid: str) -> dict:
     params = [("format", "metadata")] + [("metadataHeaders", h) for h in _HDRS]
     return _request(token, f"/messages/{urllib.parse.quote(mid)}", params)
@@ -109,7 +119,15 @@ def _headers(payload: dict) -> dict[str, str]:
     h: dict[str, list[str]] = {}
     for item in payload.get("headers", []) or []:
         h.setdefault(item.get("name", "").lower(), []).append(item.get("value", ""))
-    return {k: "\n".join(v) if k == "authentication-results" else v[0] for k, v in h.items()}
+    out = {k: v[0] for k, v in h.items()}
+    # A sender can add its own Authentication-Results lines. Only the one stamped
+    # by Gmail's receiving server (authserv-id mx.google.com, topmost) is evidence.
+    out.pop("authentication-results", None)
+    for value in h.get("authentication-results", []):
+        if value.split(";", 1)[0].strip().lower() == TRUSTED_AUTHSERV:
+            out["authentication-results"] = value
+            break
+    return out
 
 
 def _walk(part: dict, acc: dict) -> None:
@@ -153,7 +171,7 @@ def to_message(g: dict) -> dict:
         "reply_to": h.get("reply-to", ""),
         "subject": h.get("subject", ""),
         "auth": h.get("authentication-results", ""),
-        "has_headers": "authentication-results" in h,
+        "has_headers": True,  # Gmail always returns real headers; a missing trusted result is "unauthenticated", not "unknown"
         "snippet": re.sub(r"\s+", " ", g.get("snippet", "")),
         "text": text,
         "hidden_text": hidden,

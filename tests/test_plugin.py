@@ -37,7 +37,18 @@ MAILBOX = {
 }
 
 
+SENT_TO = {"billing@utilityco.com"}  # addresses the fake user has written to before
+
+
+def approval(store, action, domain, nonce="n" * 20, ts=None):
+    """What a click in the app window writes; tests stand in for the UI."""
+    import time
+    store.d["gk:approve:" + nonce] = {"action": action, "domain": domain, "ts": (time.time() if ts is None else ts) * 1000}
+    return nonce
+
+
 def install_fake_gmail():
+    gmail.has_sent_to = lambda token, email: email in SENT_TO
     gmail.profile_email = lambda token: "me@example.com"
     gmail.list_ids = lambda token, q, limit: list(MAILBOX)[:limit]
     gmail.get_metadata = lambda token, mid: MAILBOX[mid]
@@ -113,11 +124,47 @@ class PluginTools(unittest.TestCase):
     def test_ledger_confirm_replace_and_forget(self):
         self.call("gk_scan_inbox", {})
         new = [{"kind": "iban", "key": "k" * 24, "mask": "GB•• •••• 5432"}]
-        r = self.call("gk_ledger", {"action": "replace_methods", "domain": "utilityco.com", "methods_json": json.dumps(new)})
+        n1 = approval(self.store, "replace_methods", "utilityco.com", "a" * 20)
+        r = self.call("gk_ledger", {"action": "replace_methods", "domain": "utilityco.com", "methods_json": json.dumps(new), "approval": n1})
         row = next(s for s in r["data"]["senders"] if s["domain"] == "utilityco.com")
         self.assertEqual([m["mask"] for m in row["methods"]], ["GB•• •••• 5432"])
-        r = self.call("gk_ledger", {"action": "forget", "domain": "utilityco.com"})
+        n2 = approval(self.store, "forget", "utilityco.com", "b" * 20)
+        r = self.call("gk_ledger", {"action": "forget", "domain": "utilityco.com", "approval": n2})
         self.assertEqual(r["data"]["total"], 0)
+
+    def test_ledger_changes_need_ui_approval(self):
+        self.call("gk_scan_inbox", {})
+        before = json.dumps(self.store.d["gk:ledger:v1"], sort_keys=True)
+        for args in ({"action": "forget", "domain": "utilityco.com"},
+                     {"action": "confirm", "domain": "evil.example", "methods_json": "[]"},
+                     {"action": "forget", "domain": "utilityco.com", "approval": "z" * 20}):   # no such record
+            r = self.call("gk_ledger", args)
+            self.assertEqual(r["error"]["code"], "approval_required", args)
+        # a record for another action/domain does not authorise this one, and is consumed
+        n = approval(self.store, "confirm", "other.com", "c" * 20)
+        r = self.call("gk_ledger", {"action": "forget", "domain": "utilityco.com", "approval": n})
+        self.assertEqual(r["error"]["code"], "approval_required")
+        self.assertNotIn("gk:approve:" + n, self.store.d)
+        # stale record
+        n = approval(self.store, "forget", "utilityco.com", "d" * 20, ts=1)
+        self.assertEqual(self.call("gk_ledger", {"action": "forget", "domain": "utilityco.com", "approval": n})["error"]["code"], "approval_required")
+        self.assertEqual(json.dumps(self.store.d["gk:ledger:v1"], sort_keys=True), before)
+        # a valid approval is single use
+        n = approval(self.store, "forget", "utilityco.com", "e" * 20)
+        self.assertTrue(self.call("gk_ledger", {"action": "forget", "domain": "utilityco.com", "approval": n})["success"])
+        self.assertEqual(self.call("gk_ledger", {"action": "forget", "domain": "utilityco.com", "approval": n})["error"]["code"], "approval_required")
+
+    def test_new_sender_is_not_trusted_without_prior_contact(self):
+        SENT_TO.clear()
+        try:
+            d = self.call("gk_scan_inbox", {})["data"]
+        finally:
+            SENT_TO.add("billing@utilityco.com")
+        by = {x["id"]: x for x in d["results"]}
+        self.assertEqual(self.store.d["gk:ledger:v1"]["senders"], {})          # nothing auto-trusted
+        self.assertTrue(by["a1"].get("trust_offer"))                           # UI offers an explicit "Trust"
+        self.assertNotIn("payment_details_changed", by["a2"]["hard"])          # no baseline, so no false "changed"
+        self.assertEqual(by["a3"]["verdict"], "danger")                        # real phishing still caught
 
     def test_tasks_lifecycle(self):
         self.call("gk_scan_inbox", {})
