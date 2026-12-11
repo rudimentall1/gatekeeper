@@ -245,7 +245,7 @@ def analyze(
         ("payment_pressure", L.PAYMENT_PRESSURE, "warn"), ("prize", L.PRIZE, "warn"),
     )
     for code, pats, sev in lex:
-        hit = L.first_match(pats, body)
+        hit = (L.first_directive if code == "credential_request" else L.first_match)(pats, body)
         if hit:
             f.add(code, sev, {"snippet": hit})
     if any(i["code"] == "credential_request" for i in f.items) and any(
@@ -314,6 +314,31 @@ def analyze(
     if known and authenticated and worst < 1:
         f.add("trusted_sender", "info", {"domain": dom})
 
+    # --- 8b. bulk-mail context ---------------------------------------------
+    # Newsletters routinely carry invisible preheader text, tracking links, an
+    # unaligned DMARC result and crypto/payment words in the articles. Those alone
+    # must not read as fraud. Anything about *who the sender really is* (look-alike
+    # or spoofed identity, mismatched or look-alike links, changed bank details,
+    # dangerous attachments, hidden AI instructions) keeps its full weight.
+    strong = f.has(
+        "lookalike_known", "lookalike_brand", "display_name_brand_spoof", "display_name_email_spoof",
+        "brand_in_domain_unofficial", "mixed_script_domain", "punycode_domain", "link_text_mismatch",
+        "link_lookalike", "link_brand_unofficial", "link_userinfo", "link_ip_host", "link_punycode",
+        "payment_details_changed", "attachment_double_ext", "attachment_dangerous", "ai_injection_hidden", "ai_injection",
+    )
+    soft = bool(msg.get("bulk")) and not strong
+    if soft:
+        for item in f.items:
+            c = item["code"]
+            if c in ("hidden_text_present", "link_hidden"):
+                item["severity"], item["weight"] = "info", 0
+            elif c in ("urgency", "threat", "secrecy", "payment_pressure", "prize", "crypto_payment_request"):
+                item["severity"], item["weight"] = "warn", min(item["weight"], 5)
+            elif c == "auth_dmarc_fail":
+                item["severity"], item["weight"] = "warn", 10
+            elif c in ("reply_to_mismatch", "reply_to_free_mail"):
+                item["severity"], item["weight"] = "info", 0
+
     # --- 9. hard rules and verdict ----------------------------------------
     hard: list[str] = []
     off_brand_link = f.has("link_text_mismatch", "link_lookalike", "link_brand_unofficial", "link_ip_host", "link_punycode")
@@ -321,11 +346,13 @@ def analyze(
         hard.append("payment_details_changed")
     if f.has("lookalike_known") and (methods or links or bill_like):
         hard.append("lookalike_of_known_sender")
-    if f.has("auth_dmarc_fail") and (f.has("display_name_brand_spoof", "credential_request", "payment_pressure", "brand_in_domain_unofficial", "lookalike_brand") or methods):
+    if f.has("auth_dmarc_fail") and (
+            f.has("display_name_brand_spoof", "credential_request", "brand_in_domain_unofficial", "lookalike_brand")
+            or (f.has("payment_pressure") and not soft) or (methods and not soft)):
         hard.append("failed_authentication_with_bait")
     if f.has("display_name_brand_spoof", "brand_in_domain_unofficial", "lookalike_brand") and (off_brand_link or f.has("credential_request")):
         hard.append("brand_impersonation")
-    if f.has("crypto_payment_request") and f.has("urgency", "threat", "payment_pressure", "secrecy"):
+    if f.has("crypto_payment_request") and f.has("urgency", "threat", "payment_pressure", "secrecy") and not soft:
         hard.append("crypto_under_pressure")
     if f.has("ai_injection_hidden"):
         hard.append("hidden_ai_instructions")

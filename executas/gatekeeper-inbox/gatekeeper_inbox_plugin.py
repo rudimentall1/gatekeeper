@@ -31,7 +31,7 @@ from gatekeeper import analyze, analyze_text, gmail, ledger as LG, priority_key 
 from gatekeeper import lexicon as L, payment as P  # noqa: E402
 from gatekeeper.engine import safe_excerpt  # noqa: E402
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 _sampling = SamplingClient()
 _storage = StorageClient()
 _route_response = make_response_router(_sampling, _storage)

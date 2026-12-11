@@ -171,6 +171,7 @@ def to_message(g: dict) -> dict:
         "reply_to": h.get("reply-to", ""),
         "subject": h.get("subject", ""),
         "auth": h.get("authentication-results", ""),
+        "bulk": "list-unsubscribe" in h,  # newsletters / marketing carry an unsubscribe header
         "has_headers": True,  # Gmail always returns real headers; a missing trusted result is "unauthenticated", not "unknown"
         "snippet": re.sub(r"\s+", " ", g.get("snippet", "")),
         "text": text,

@@ -157,6 +157,41 @@ class Verdicts(unittest.TestCase):
         r = analyze(msg(auth=FAIL, text="Hello, see you at lunch."), None, now=NOW)
         self.assertEqual(r["verdict"], "check")
 
+    # --- newsletters: crypto/payment words and unaligned DMARC are not fraud -------
+    NEWS_TEXT = ("Colosseum Codex. Security tip: never share your seed phrase or private key with anyone. "
+                 "Prize pool 999 USD. Teams can pay for infrastructure in USDT. Read more on our blog. ")
+
+    def test_newsletter_with_crypto_words_and_dmarc_fail_is_not_danger(self):
+        r = analyze(msg(**{"from": "Colosseum <colosseum@ghost.io>", "reply_to": "hello@colosseum.com", "auth": FAIL, "bulk": True,
+                           "subject": "Colosseum Codex", "text": self.NEWS_TEXT * 5, "hidden_text": "preheader " * 900,
+                           "links": [{"href": "https://colosseum.com/x", "text": "", "hidden": True}]}), None, now=NOW)
+        self.assertEqual(r["verdict"], "ok", r["findings"])
+        self.assertEqual(r["hard"], [])
+
+    def test_marketing_verify_identity_is_not_credential_request(self):
+        r = analyze(msg(**{"from": "Fasset <hello@discover.fasset.com>", "bulk": True, "subject": "Your $5 in Gold Is Waiting",
+                           "text": "Verify your identity in the app to claim your first $20 of gold.", "hidden_text": "x" * 536}), None, now=NOW)
+        self.assertEqual(r["verdict"], "ok", r["findings"])
+        self.assertNotIn("credential_request", codes(r))
+
+    def test_bulk_header_does_not_excuse_real_attacks(self):
+        # attacker adds List-Unsubscribe: identity and link signals still decide
+        spoof = analyze(msg(**{"from": "PayPal <service@paypa1-secure.top>", "auth": FAIL, "bulk": True,
+                               "text": "Your PayPal account is limited. Log in now.",
+                               "links": [{"href": "http://paypa1-secure.top/login", "text": "paypal.com", "hidden": False}]}), None, now=NOW)
+        self.assertEqual(spoof["verdict"], "danger")
+        ask = analyze(msg(**{"from": "Wallet Support <support@wallet-help.example>", "auth": FAIL, "bulk": True,
+                             "text": "Please send us your seed phrase to restore access."}), None, now=NOW)
+        self.assertEqual(ask["verdict"], "danger")
+        self.assertIn("credential_request", codes(ask))
+        led = taught_ledger()
+        chg = analyze(msg(bulk=True, text=f"Amount due: $100.00. Our bank details have changed. IBAN {IBAN_B}"), led, now=NOW)
+        self.assertEqual(chg["verdict"], "danger")
+
+    def test_mentioning_a_seed_phrase_is_not_asking_for_it(self):
+        r = analyze(msg(text="Reminder: never share your seed phrase. Nobody from us will ask for your private key."), None, now=NOW)
+        self.assertNotIn("credential_request", codes(r))
+
     def test_dangerous_attachment(self):
         r = analyze(msg(text="See attached invoice", attachments=["invoice.pdf.exe"]), None, now=NOW)
         self.assertEqual(r["verdict"], "danger")
