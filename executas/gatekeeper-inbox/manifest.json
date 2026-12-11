@@ -1,7 +1,7 @@
 {
   "name": "gatekeeper-inbox",
   "display_name": "Gatekeeper",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Checks every message that asks for your money or action. Reads your Gmail (read-only, via Anna's Google authorization), spots fake senders, changed bank details and hidden instructions aimed at AI assistants, and turns real bills into deadlines. Rules run locally at zero AI cost.",
   "author": "rudimentall1",
   "icon": "🛡️",
