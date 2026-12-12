@@ -202,3 +202,18 @@ class LuresSpanningSentences(unittest.TestCase):
 
     def test_safety_tip_with_second_sentence_is_not(self):
         self.assertNotIn("credential_request", self.codes("Subject: Consejo\n\nNo comparta su contraseña con nadie. Nunca confirme sus datos por correo."))
+
+
+class DecoysAndConditionals(unittest.TestCase):
+    def codes(self, text):
+        from gatekeeper.engine import analyze_text
+        return {f["code"] for f in analyze_text(text)["findings"]}
+
+    def test_negated_decoy_before_real_lure(self):
+        t = "Subject: Aviso\n\nNunca comparta su contraseña con nadie. Su contraseña ha caducado. Confirme ahora su identidad."
+        self.assertIn("credential_request", self.codes(t))
+
+    def test_negative_conditional_is_a_lure(self):
+        self.assertIn("credential_request", self.codes("Subject: Aviso\n\nSi no confirma su contraseña hoy, su cuenta será cerrada."))
+        self.assertIn("credential_request", self.codes("Subject: Wichtig\n\nWenn Sie Ihr Passwort nicht bestätigen, wird Ihr Konto gesperrt."))
+        self.assertIn("credential_request", self.codes("Subject: Alerte\n\nSi vous ne confirmez pas votre mot de passe, votre compte sera fermé."))

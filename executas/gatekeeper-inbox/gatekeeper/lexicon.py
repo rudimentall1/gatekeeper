@@ -93,6 +93,10 @@ CREDENTIALS = _c(
     r"\b(import|restore|validate|verify|sync)\s+(your\s+)?wallet\b.{0,40}\b(seed|recovery|secret)\s+phrase\b",
     r"\b(подтвердите|введите|обновите|сообщите|отправьте)\s+(свой\s+|ваш\s+|ваши\s+)?(пароль|логин|данные\s+карты|номер\s+карты|cvv|cvc|код\s+из\s+смс|смс[- ]?код|одноразовый\s+код|пин[- ]?код|кодовое\s+слово|паспортные\s+данные)\b",
     r"\b(contrase[nñ]a|c[oó]digo\s+de\s+verificaci[oó]n)\b[^\n]{0,120}(?<!\bnunca\s)(?<!\bjam[aá]s\s)(?<!\bno\s)\b(confirm|verific|actualiz|introduc)\w*",
+    # negative conditionals are lures ("if you do not confirm your password ..."), not safety tips
+    r"\bsi\s+no\s+(confirma|verifica|actualiza|introduce|ingresa)\w*[^\n.]{0,40}\b(contrase[nñ]a|credenciales)\b",
+    r"\b(wenn|falls)\s[^\n.]{0,50}\b(passwort|zugangsdaten)\b[^\n.]{0,30}\bnicht\s+(best[aä]tigen|eingeben|aktualisieren)\b",
+    r"\bsi\s+vous\s+ne\s+(confirmez|saisissez|mettez)\b[^\n.]{0,40}\b(mot\s+de\s+passe|identifiants)\b",
     r"\b(passwort|best[aä]tigungscode|tan)\b[^\n]{0,120}(?<!\bnie\s)(?<!\bniemals\s)(?<!\bnicht\s)\b(best[aä]tigen|eingeben|aktualisieren)\b",
     r"\b(mot\s+de\s+passe|code\s+de\s+v[eé]rification)\b[^\n]{0,120}(?<!\bjamais\s)(?<!\bne\s)(?<!\bpas\s)\b(confirmer|saisir|mettre\s+[aà]\s+jour)\b",
     # --- es / pt-BR / uk / tr / zh. Same rule as above: a request verb must precede the secret.
@@ -288,11 +292,19 @@ _NEGATION_EXTRA = re.compile(
 
 def first_directive(patterns, text: str):
     """Like ``first_match`` but skips matches that are negated just before
-    ("never share your seed phrase" is a warning, not a request)."""
+    ("never share your seed phrase" is a warning, not a request).
+
+    After a skipped (negated) hit the search restarts one character later, not after the
+    match: a greedy match that swallowed a decoy must not hide a real request behind it."""
     for p in patterns:
-        for m in p.finditer(text):
+        pos = 0
+        while True:
+            m = p.search(text, pos)
+            if not m:
+                break
             before = text[max(0, m.start() - 30):m.start()]
             if _NEGATION_BEFORE.search(before) or _NEGATION_EXTRA.search(before):
+                pos = m.start() + 1
                 continue
             return m.group(0).strip()[:80]
     return None
