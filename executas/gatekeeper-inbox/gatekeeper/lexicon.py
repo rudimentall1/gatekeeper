@@ -92,9 +92,9 @@ CREDENTIALS = _c(
     r"\b(enter|provide|send|share|type|paste|submit|give|reply\s+with|tell\s+us)\s+(us\s+)?(your\s+|the\s+)?(otp|one[- ]time\s+(code|password)|verification\s+code|pin|cvv|cvc|ssn|social\s+security|(seed|recovery|secret)\s+phrase|private\s+key|12[- ]word)\b",
     r"\b(import|restore|validate|verify|sync)\s+(your\s+)?wallet\b.{0,40}\b(seed|recovery|secret)\s+phrase\b",
     r"\b(подтвердите|введите|обновите|сообщите|отправьте)\s+(свой\s+|ваш\s+|ваши\s+)?(пароль|логин|данные\s+карты|номер\s+карты|cvv|cvc|код\s+из\s+смс|смс[- ]?код|одноразовый\s+код|пин[- ]?код|кодовое\s+слово|паспортные\s+данные)\b",
-    r"\b(contrase[nñ]a|c[oó]digo\s+de\s+verificaci[oó]n)\b[^.!?\n]{0,80}\b(confirm|verific|actualiz|introduc)\w*",
-    r"\b(passwort|best[aä]tigungscode|tan)\b[^.!?\n]{0,80}\b(best[aä]tigen|eingeben|aktualisieren)\b",
-    r"\b(mot\s+de\s+passe|code\s+de\s+v[eé]rification)\b[^.!?\n]{0,80}\b(confirmer|saisir|mettre\s+[aà]\s+jour)\b",
+    r"\b(contrase[nñ]a|c[oó]digo\s+de\s+verificaci[oó]n)\b[^\n]{0,120}(?<!\bnunca\s)(?<!\bjam[aá]s\s)(?<!\bno\s)\b(confirm|verific|actualiz|introduc)\w*",
+    r"\b(passwort|best[aä]tigungscode|tan)\b[^\n]{0,120}(?<!\bnie\s)(?<!\bniemals\s)(?<!\bnicht\s)\b(best[aä]tigen|eingeben|aktualisieren)\b",
+    r"\b(mot\s+de\s+passe|code\s+de\s+v[eé]rification)\b[^\n]{0,120}(?<!\bjamais\s)(?<!\bne\s)(?<!\bpas\s)\b(confirmer|saisir|mettre\s+[aà]\s+jour)\b",
     # --- es / pt-BR / uk / tr / zh. Same rule as above: a request verb must precede the secret.
     # Codes, PINs and card data need a possessive ("su/tu", "sua/seu", "ваш"): ordinary OTP mail says "enter the code below".
     # es (formal imperative; tu-forms only where they are not also 3rd person indicative)

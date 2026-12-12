@@ -189,3 +189,16 @@ class NegationCannotHideRequests(unittest.TestCase):
     def test_real_chinese_warnings_still_negate(self):
         self.assertNotIn("credential_request", self.codes("Subject: 安全提示\n\n请勿向任何人提供您的密码。"))
         self.assertNotIn("credential_request", self.codes("Subject: 安全提示\n\n我们不会要求您提供密码。"))
+
+
+class LuresSpanningSentences(unittest.TestCase):
+    def codes(self, text):
+        from gatekeeper.engine import analyze_text
+        return {f["code"] for f in analyze_text(text)["findings"]}
+
+    def test_secret_and_verb_in_different_sentences_is_flagged(self):
+        self.assertIn("credential_request", self.codes("Subject: Aviso\n\nSu contraseña ha caducado. Confirme ahora su identidad."))
+        self.assertIn("credential_request", self.codes("Subject: Wichtig\n\nIhr Passwort ist abgelaufen. Bitte jetzt bestätigen."))
+
+    def test_safety_tip_with_second_sentence_is_not(self):
+        self.assertNotIn("credential_request", self.codes("Subject: Consejo\n\nNo comparta su contraseña con nadie. Nunca confirme sus datos por correo."))
