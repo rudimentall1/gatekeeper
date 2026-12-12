@@ -605,7 +605,7 @@ async def tool_ask(args: dict, creds: dict) -> dict:
     answer, steps = "", []
     obj = AK._json_object(text or "")
     if obj:
-        answer = str(obj.get("answer") or "").strip()[:900]
+        answer = AK.guard_answer(str(obj.get("answer") or "").strip()[:900], data)
         steps = [str(x).strip()[:200] for x in (obj.get("steps") or []) if str(x).strip()][:3]
     elif text:
         answer = text[:900]

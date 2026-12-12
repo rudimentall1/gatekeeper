@@ -17,6 +17,8 @@ import re
 from datetime import date, datetime
 from typing import Optional
 
+from . import lexicon as L
+
 INTENTS = ("alerts", "bills", "summary", "sender", "check_text", "help")
 VERDICTS = ("ok", "check", "danger")
 _RANK = {"ok": 0, "check": 1, "danger": 2}
@@ -73,10 +75,31 @@ def _days_ago(iso: str, today: date) -> Optional[int]:
         return None
 
 
+def _clean(text, limit: int) -> str:
+    """Free text from a mail goes to the model only after the injection filter."""
+    text = " ".join(str(text or "").split())
+    if L.first_match(L.AI_INJECTION, text):
+        return "[removed: text aimed at an AI assistant]"
+    return text[:limit]
+
+
+_REASSURING = re.compile(r"\b(safe|legit(imate)?|genuine|verified|go ahead and pay|can pay|"
+                         r"безопасн\w*|настоящ\w*|можно оплат\w*|смело)\b", re.I)
+
+
+def guard_answer(answer: str, data: dict) -> str:
+    """The answer sits under the rule verdicts. If it sounds reassuring about a flagged item, say so."""
+    flagged = any(i.get("verdict") in ("check", "danger") for i in data.get("items", []))
+    if flagged and _REASSURING.search(answer or ""):
+        return ("Some items below are flagged by the rules. Treat the rule verdicts as final, "
+                "not this text. " + answer)[:900]
+    return answer
+
+
 def _compact(r: dict) -> dict:
     f = r.get("facts") or {}
     return {
-        "id": r.get("id"), "subject": (r.get("subject") or "")[:120], "from": (r.get("from") or {}).get("domain") or "",
+        "id": r.get("id"), "subject": _clean(r.get("subject"), 120), "from": (r.get("from") or {}).get("domain") or "",
         "verdict": r.get("verdict"), "kind": r.get("kind"), "hard_rules": r.get("hard") or [],
         "signals": [i["code"] for i in (r.get("findings") or []) if i.get("severity") != "info"][:6],
         "amount": f.get("amount"), "due": f.get("due"), "date": (r.get("date") or "")[:10],
@@ -120,7 +143,7 @@ def run_plan(plan: dict, last_results: list[dict], tasks: list[dict], ledger_row
                 except (KeyError, ValueError, TypeError):
                     return False
             rows = [t for t in rows if soon(t)]
-        out["tasks"] = [{"title": t.get("title", "")[:100], "due": t.get("due"), "amount": t.get("amount"),
+        out["tasks"] = [{"title": _clean(t.get("title"), 100), "due": t.get("due"), "amount": t.get("amount"),
                          "currency": t.get("currency"), "sender": t.get("sender")} for t in rows][:12]
     elif intent == "sender":
         out["senders"] = [{"domain": s["domain"], "messages": s.get("count", 0), "trusted": s.get("trusted"),
@@ -129,7 +152,7 @@ def run_plan(plan: dict, last_results: list[dict], tasks: list[dict], ledger_row
         out["items"] = [_compact(r) for r in pool][:6]
     elif intent == "summary":
         out["items"] = [_compact(r) for r in pool if r.get("verdict") != "ok"][:8]
-        out["tasks"] = [{"title": t.get("title", "")[:100], "due": t.get("due"), "amount": t.get("amount"), "currency": t.get("currency")}
+        out["tasks"] = [{"title": _clean(t.get("title"), 100), "due": t.get("due"), "amount": t.get("amount"), "currency": t.get("currency")}
                         for t in tasks if t.get("status") == "open"][:8]
     return out
 
