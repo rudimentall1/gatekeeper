@@ -3,6 +3,11 @@ export const LANGS = ["en", "ru"];
 
 export const STR = {
   en: {
+    ask: {
+      title: "Ask Gatekeeper", badge: "Anna AI", cost: "Uses Anna AI credits", placeholder: "Any bills due this week? Is this message real?", go: "Ask", thinking: "Thinking…",
+      examples: ["Is anything dangerous in my mail?", "What bills are due soon?", "Is this message real? (paste it below)"],
+      answerBy: "Answer from Anna AI, based on the rule results", briefingBy: "Anna AI briefing", nothing: "Nothing matched.",
+    },
     appName: "Gatekeeper",
     tagline: "Everything that asks for your money or action goes through the gate.",
     tabs: { today: "Today", check: "Check", people: "People", tasks: "Tasks" },
@@ -46,6 +51,7 @@ export const STR = {
       confidenceHigh: "Sender headers checked", confidenceMedium: "Headers present, no authentication data", confidenceLow: "Text only",
       explain: "Explain in plain words", explaining: "Asking Anna AI…", aiNote: "Uses Anna AI credits. Advisory: cannot change the result.",
       aiFailed: "Anna AI is unavailable right now. The result above is unaffected.", aiBadge: "AI explanation",
+      aiReading: "AI second reading", aiAsks: "Asks for",
       copyWarn: "Copy a warning to share", copied: "Copied", copyFail: "Select the text below and copy it manually.",
       trust: "Trust this sender", trustDone: "Trusted. Future mail from them is compared with these details.",
       confirmNew: "I verified the new details by phone", confirmNewHelp: "Only after you called them on a number you already had.",
@@ -75,6 +81,7 @@ export const STR = {
       gmail_auth: "Google rejected the sign-in. Reconnect Google in Anna → Settings → Authorizations.",
       gmail_quota: "Gmail is rate-limiting requests. Try again in a minute.", gmail_network: "Couldn't reach Gmail. Try again.",
       approval_required: "That change must be confirmed with a click in this window.",
+      ai_unavailable: "Anna AI is unavailable right now. Today and Check still work: the rules don't need it.",
       noHost: "Open Gatekeeper from Anna to use it.", retry: "Try again",
     },
     privacy: "Rules run on your Anna agent. Your Google login never reaches this app. Nothing is sent to an AI unless you press “Explain”.",
@@ -123,6 +130,7 @@ export const STR = {
       ai_injection: "The text contains instructions aimed at AI assistants: “{snippet}”.",
       hidden_text_present: "Contains {chars} characters of invisible text.",
       trusted_sender: "A sender you've verified, with valid authentication.",
+      ai_suspicious: "Anna AI found this suspicious: {reason}",
     },
     share: {
       title: "Scam warning", line1: "I received a message that looks like a scam.",
@@ -130,6 +138,11 @@ export const STR = {
     },
   },
   ru: {
+    ask: {
+      title: "Спросить Gatekeeper", badge: "Anna AI", cost: "Тратит ИИ-кредиты Anna", placeholder: "Какие счета на этой неделе? Это письмо настоящее?", go: "Спросить", thinking: "Думаю…",
+      examples: ["Есть ли в почте что-то опасное?", "Какие счета скоро к оплате?", "Это сообщение настоящее? (вставьте его ниже)"],
+      answerBy: "Ответ Anna AI по результатам правил", briefingBy: "Сводка Anna AI", nothing: "Ничего не нашлось.",
+    },
     appName: "Gatekeeper",
     tagline: "Всё, что просит ваши деньги или действие, проходит через ворота.",
     tabs: { today: "Сегодня", check: "Проверка", people: "Люди", tasks: "Задачи" },
@@ -173,6 +186,7 @@ export const STR = {
       confidenceHigh: "Заголовки отправителя проверены", confidenceMedium: "Заголовки есть, данных проверки нет", confidenceLow: "Только текст",
       explain: "Объяснить простыми словами", explaining: "Спрашиваю Anna AI…", aiNote: "Тратит ИИ-кредиты Anna. Только совет: результат не меняет.",
       aiFailed: "Anna AI сейчас недоступен. Результат выше от этого не зависит.", aiBadge: "Объяснение ИИ",
+      aiReading: "Второе чтение ИИ", aiAsks: "Просит",
       copyWarn: "Скопировать предупреждение", copied: "Скопировано", copyFail: "Выделите текст ниже и скопируйте вручную.",
       trust: "Доверять этому отправителю", trustDone: "Готово. Новые письма от него будут сверяться с этими данными.",
       confirmNew: "Я проверил новые реквизиты по телефону", confirmNewHelp: "Только если вы звонили на номер, который у вас уже был.",
@@ -202,6 +216,7 @@ export const STR = {
       gmail_auth: "Google отклонил вход. Переподключите Google в Anna → Настройки → Authorizations.",
       gmail_quota: "Gmail ограничивает запросы. Повторите через минуту.", gmail_network: "Не удалось связаться с Gmail. Повторите.",
       approval_required: "Это изменение нужно подтвердить кликом в этом окне.",
+      ai_unavailable: "Anna AI сейчас недоступен. «Сегодня» и «Проверка» работают: правилам он не нужен.",
       noHost: "Откройте Gatekeeper из Anna.", retry: "Повторить",
     },
     privacy: "Правила работают на вашем агенте Anna. Ваш вход в Google не попадает в приложение. ИИ получает данные, только если вы нажмёте «Объяснить».",
@@ -250,6 +265,7 @@ export const STR = {
       ai_injection: "В тексте есть команды для ИИ-ассистентов: «{snippet}».",
       hidden_text_present: "В письме {chars} символов невидимого текста.",
       trusted_sender: "Отправитель, которого вы проверяли, с действительной подписью.",
+      ai_suspicious: "Anna AI счёл это подозрительным: {reason}",
     },
     share: {
       title: "Предупреждение о мошенничестве", line1: "Мне пришло сообщение, похожее на мошенничество.",

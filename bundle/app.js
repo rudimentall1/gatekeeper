@@ -9,6 +9,7 @@ const state = {
   anna: null, lang: detectLang(), tab: "today",
   status: null, scan: null, scanning: false, scanError: null,
   check: { text: "", sender: "", busy: false, result: null, error: null },
+  ask: { q: "", busy: false, out: null, error: null },
   people: null, tasks: null, showDone: false, confirmForget: null,
   detail: null, // {result, ai, aiBusy, aiError, notice}
 };
@@ -61,7 +62,12 @@ async function call(method, args = {}) {
     const e = (out && out.error) || {};
     return { ok: false, error: { code: e.code || "generic", message: e.message || "" } };
   } catch (e) {
-    return { ok: false, error: { code: "generic", message: String((e && e.message) || e) } };
+    // Some hosts throw a failed tool call instead of returning {success:false}; the
+    // plugin's error then arrives as text like "{'code': 'ai_unavailable', 'message': '...'}".
+    const msg = String((e && e.message) || e);
+    const code = /['"]code['"]\s*:\s*['"]([a-z_]+)['"]/.exec(msg);
+    const text = /['"]message['"]\s*:\s*['"]([^'"]*)['"]/.exec(msg);
+    return { ok: false, error: { code: code ? code[1] : "generic", message: text ? text[1] : msg } };
   }
 }
 
@@ -111,7 +117,7 @@ async function refreshTasks() { const r = await call("gk_tasks", { action: "list
 
 async function runScan() {
   state.scanning = true; state.scanError = null; render();
-  const r = await call("gk_scan_inbox", { days: RANGE_DAYS, limit: 60 });
+  const r = await call("gk_scan_inbox", { days: RANGE_DAYS, limit: 60, language: state.lang });
   state.scanning = false;
   if (r.ok) { state.scan = r.data; refreshTasks().then(render); refreshStatus().then(render); }
   else state.scanError = r.error;
@@ -122,9 +128,23 @@ async function runCheck() {
   const c = state.check;
   if (!c.text.trim()) { c.error = { code: "generic", message: t().check.noText }; render(); return; }
   c.busy = true; c.error = null; c.result = null; render();
-  const r = await call("gk_check_text", { text: c.text, sender: c.sender || undefined });
+  const r = await call("gk_check_text", { text: c.text, sender: c.sender || undefined, language: state.lang });
   c.busy = false;
   if (r.ok) { c.result = r.data.result || r.data; c.ctx = { result: c.result }; } else c.error = r.error;
+  render();
+}
+
+async function runAsk(question) {
+  const a = state.ask;
+  const q = (question ?? a.q).trim();
+  if (!q) return;
+  a.q = q; a.busy = true; a.error = null; a.out = null; render();
+  const r = await call("gk_ask", { question: q, language: state.lang });
+  a.busy = false;
+  if (r.ok) {
+    a.out = r.data;
+    if (r.data.result) state.check.ctx = { result: r.data.result };
+  } else a.error = r.error;
   render();
 }
 
@@ -195,6 +215,33 @@ async function copyWarning(r) {
 }
 
 // ---------- views ----------
+function askBox() {
+  const T = t().ask, a = state.ask;
+  const input = h("input", { type: "text", placeholder: T.placeholder, "aria-label": T.title, value: a.q,
+    oninput: (e) => { a.q = e.target.value; }, onkeydown: (e) => { if (e.key === "Enter" && !a.busy) runAsk(); } });
+  const card = h("div", { class: "card ask" },
+    h("div", { class: "row" }, h("strong", null, T.title), h("span", { class: "tag kind" }, T.badge), h("span", { class: "spacer" }), h("span", { class: "small muted" }, T.cost)),
+    h("div", { class: "row", style: "margin-top:8px;flex-wrap:nowrap" }, input,
+      h("button", { class: "btn primary", disabled: a.busy, onclick: () => runAsk() }, a.busy ? [h("span", { class: "spin" }), T.thinking] : T.go)),
+    h("div", { class: "chips" }, T.examples.map((x) => h("button", { class: "chip", disabled: a.busy, onclick: () => runAsk(x) }, x))));
+  if (a.error) card.append(h("div", { class: "err" }, errText(a.error)));
+  const o = a.out;
+  if (o) {
+    card.append(h("div", { class: "ai", role: "status" }, h("div", { class: "small muted" }, T.answerBy),
+      h("p", { style: "margin:6px 0" }, o.answer || T.nothing),
+      o.steps?.length ? h("ul", { style: "margin:0;padding-left:18px" }, o.steps.map((x) => h("li", null, x))) : null));
+    if (o.result) card.append(detailBody(o.result, { inline: true, bare: true }));
+    (o.items || []).forEach((it) => {
+      const full = (state.scan?.results || []).find((x) => x.id === it.id);
+      card.append(full ? resultCard(full) : h("div", { class: `card ${it.verdict}` },
+        h("div", { class: "row" }, verdictTag(it.verdict), h("span", { class: "subj", style: "margin:0" }, it.subject || "")),
+        h("div", { class: "from" }, it.from || "")));
+    });
+    (o.tasks || []).forEach((x) => card.append(h("div", { class: "small" }, `• ${x.title}${x.due ? " · " + x.due : ""}${x.amount ? " · " + x.amount + " " + (x.currency || "") : ""}`)));
+  }
+  return card;
+}
+
 function verdictTag(v) { return h("span", { class: `tag ${v}` }, t().verdictShort[v]); }
 
 function resultCard(r) {
@@ -217,7 +264,7 @@ function resultCard(r) {
 
 function viewToday() {
   const T = t().today;
-  const out = [];
+  const out = [askBox()];
   const connected = state.status ? state.status.google_connected : null;
   if (state.scanError && ["google_not_connected"].includes(state.scanError.code)) {
     out.push(connectHero());
@@ -243,6 +290,7 @@ function viewToday() {
     out.push(h("div", { class: "row", style: "justify-content:space-between;margin-bottom:6px" },
       h("span", { class: "small muted" }, fmt(T.scanned, { a: s.stats?.listed ?? 0, s: fmt(T.range, { n: s.days || RANGE_DAYS }) })),
       h("button", { class: "btn small", disabled: state.scanning, onclick: runScan }, T.rescan)));
+    if (s.briefing) out.push(h("div", { class: "ai", style: "margin-bottom:10px" }, h("div", { class: "small muted" }, t().ask.briefingBy), h("p", { style: "margin:6px 0" }, s.briefing)));
     out.push(h("div", { class: "summary" },
       c.danger ? h("span", { class: "tag danger" }, fmt(T.summaryDanger, { n: c.danger })) : null,
       c.check ? h("span", { class: "tag check" }, fmt(T.summaryCheck, { n: c.check })) : null,
@@ -273,7 +321,7 @@ const EXAMPLES = {
 
 function viewCheck() {
   const T = t().check, c = state.check;
-  const out = [h("div", { class: "card" },
+  const out = [askBox(), h("div", { class: "card" },
     h("h2", { style: "margin:0 0 4px;font-size:17px" }, T.title), h("p", { class: "muted small", style: "margin:0 0 8px" }, T.help),
     h("textarea", { placeholder: T.placeholder, value: c.text, oninput: (e) => { c.text = e.target.value; } }),
     h("div", { class: "chips" }, h("span", { class: "small muted" }, T.examples + ":"),
@@ -349,10 +397,10 @@ function viewTasks() {
 }
 
 // ---------- detail ----------
-function detailBody(r, { inline = false } = {}) {
+function detailBody(r, { inline = false, bare = false } = {}) {
   const T = t(), D = T.detail, f = r.facts || {};
   const conf = r.confidence === "high" ? D.confidenceHigh : r.confidence === "medium" ? D.confidenceMedium : D.confidenceLow;
-  const wrap = h("div", inline ? { class: "card " + r.verdict } : {});
+  const wrap = h("div", inline && !bare ? { class: "card " + r.verdict } : bare ? { style: "margin-top:10px" } : {});
   wrap.append(
     h("div", { class: "row" }, verdictTag(r.verdict), h("strong", null, T.verdict[r.verdict]), h("span", { class: "tag kind" }, T.kind[r.kind] || r.kind)),
     r.subject ? h("div", { class: "subj" }, r.subject) : null,
@@ -364,6 +412,11 @@ function detailBody(r, { inline = false } = {}) {
   }
   const finds = (r.findings || []).filter((x) => x.code !== "trusted_sender" || r.verdict === "ok");
   if (finds.length) wrap.append(h("h3", null, D.signals), h("ul", { class: "finds" }, finds.map((x) => h("li", { class: x.severity }, findingText(x)))));
+  if (r.ai?.used && r.ai.reason) {
+    wrap.append(h("h3", null, D.aiReading), h("div", { class: "ai" }, h("div", { class: "small muted" }, D.aiBadge),
+      h("p", { style: "margin:6px 0" }, r.ai.reason),
+      r.ai.asks_for?.length ? h("div", { class: "small muted" }, `${D.aiAsks}: ${r.ai.asks_for.join(", ")}`) : null));
+  }
   const facts = [];
   if (f.amount) facts.push([D.amount, money(f.amount)]);
   if (f.due) facts.push([D.due, dueLabel(f.due).replace(/^[^\d]*/, "")]);

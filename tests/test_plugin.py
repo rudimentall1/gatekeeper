@@ -47,6 +47,14 @@ def approval(store, action, domain, nonce="n" * 20, ts=None):
     return nonce
 
 
+class AiDown:
+    """Stands in for Anna's host LLM being unavailable; rules must work regardless."""
+
+    async def create_message(self, **kw):
+        from executa_sdk import SamplingError
+        raise SamplingError(-32001, "unavailable")
+
+
 def install_fake_gmail():
     gmail.has_sent_to = lambda token, email: email in SENT_TO
     gmail.profile_email = lambda token: "me@example.com"
@@ -62,6 +70,7 @@ def run(coro):
 class PluginTools(unittest.TestCase):
     def setUp(self):
         install_fake_gmail()
+        plug._sampling = AiDown()
         self.store = plug.use_memory_store()
         self.creds = {"GMAIL_ACCESS_TOKEN": "ya29.fake"}
 
@@ -207,16 +216,26 @@ class WireProtocol(unittest.TestCase):
             self.assertEqual({t["name"] for t in d["tools"]}, set(plug.TOOLS))
             self.assertEqual(d["credentials"][0]["name"], "GMAIL_ACCESS_TOKEN")
             send({"jsonrpc": "2.0", "id": 3, "method": "invoke", "params": {"tool": "gk_check_text", "arguments": {"text": "Verify your password within 24 hours or your account will be suspended."}, "context": {"invoke_id": "i1"}}})
-            while True:  # play the host: answer reverse storage RPCs until the invoke result arrives
+            sampled = []
+            while True:  # play the host: answer reverse storage and sampling RPCs until the invoke result arrives
                 frame = read()
                 if frame.get("method", "").startswith("storage/"):
                     send({"jsonrpc": "2.0", "id": frame["id"], "result": {"value": None, "exists": False}})
+                    continue
+                if frame.get("method") == "sampling/createMessage":
+                    sampled.append(frame["params"])
+                    reply = {"suspicion": 2, "asks_for": ["login"], "impersonates": "", "reason": "Pressure to log in."}
+                    send({"jsonrpc": "2.0", "id": frame["id"], "result": {"role": "assistant", "model": "host-model", "stopReason": "endTurn",
+                                                                           "content": {"type": "text", "text": json.dumps(reply)}}})
                     continue
                 self.assertEqual(frame["id"], 3)
                 res = frame["result"]
                 break
             self.assertTrue(res["success"])
             self.assertIn(res["data"]["result"]["verdict"], ("check", "danger"))
+            self.assertEqual(len(sampled), 1)                      # one host-LLM call, in the check path
+            self.assertIn("<evidence>", sampled[0]["messages"][0]["content"]["text"])
+            self.assertTrue(res["data"]["result"]["ai"]["used"])
             send({"jsonrpc": "2.0", "id": 4, "method": "invoke", "params": {"tool": "nope", "arguments": {}}})
             self.assertEqual(read()["error"]["code"], -32601)
         finally:
