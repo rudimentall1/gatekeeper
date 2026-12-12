@@ -77,6 +77,13 @@ footer{margin-top:24px;color:var(--muted);font-size:12px;text-align:center}
 </head>
 <body>
 <div class="app" id="root"></div>
+<script>
+// If the app script fails to load, say so instead of leaving a blank window.
+window.addEventListener("error", function (e) {
+  var r = document.getElementById("app-root") || document.body;
+  if (!document.querySelector("header")) r.insertAdjacentHTML("afterbegin", "<p style='padding:16px;font:14px system-ui'>Gatekeeper could not start: " + String(e.message || "script error").replace(/</g, "&lt;") + "</p>");
+}, true);
+</script>
 <script src="anna-tool-ids.js"></script>
 <script type="module" src="app.js"></script>
 </body>

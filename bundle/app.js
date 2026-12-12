@@ -473,7 +473,7 @@ function render() {
       state.status ? h("span", { class: `pill ${g ? "on" : ""}` }, g ? T.google.connected : T.google.notConnected) : null,
       h("select", { class: "lang", "aria-label": "Language", value: state.lang,
         onchange: (e) => { state.lang = e.target.value; try { localStorage.setItem("gk:lang", state.lang); } catch { /* ignore */ } render(); } },
-        ...LANGS.map((l) => h("option", { value: l, selected: l === state.lang }, LANG_NAMES[l]))))),
+        ...LANGS.map((l) => h("option", { value: l, selected: l === state.lang }, LANG_NAMES[l])))),
     h("p", { class: "tagline" }, T.tagline),
     h("nav", { role: "tablist" }, tabBtn("today", dangerCount ? h("span", { class: "badge" }, dangerCount) : null), tabBtn("check"), tabBtn("people"),
       tabBtn("tasks", openTasks ? h("span", { class: "badge", style: "background:var(--accent)" }, openTasks) : null)),
