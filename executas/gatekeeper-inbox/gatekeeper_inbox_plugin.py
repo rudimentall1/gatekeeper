@@ -32,7 +32,7 @@ from gatekeeper import ask as AK  # noqa: E402
 from gatekeeper import lexicon as L, payment as P  # noqa: E402
 from gatekeeper.engine import safe_excerpt  # noqa: E402
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 _sampling = SamplingClient()
 _storage = StorageClient()
 _route_response = make_response_router(_sampling, _storage)
@@ -515,7 +515,7 @@ async def _sample(system: str, user: str, tool: str, max_tokens: int = 350):
 
 
 def _lang(args: dict) -> str:
-    return re.sub(r"[^A-Za-z\-]", "", str(args.get("language") or "en"))[:8] or "en"
+    return re.sub(r"[^A-Za-z\- ]", "", str(args.get("language") or "English")).strip()[:24] or "English"
 
 
 _EXPLAIN_SYSTEM = (

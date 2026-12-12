@@ -219,3 +219,11 @@ class EvidenceHygiene(unittest.TestCase):
         a = A.guard_answer("This looks safe, go ahead.", {"items": [{"verdict": "danger"}]})
         self.assertTrue(a.startswith("Some items below are flagged"))
         self.assertEqual(A.guard_answer("This looks safe.", {"items": [{"verdict": "ok"}]}), "This looks safe.")
+
+
+class LanguageArg(unittest.TestCase):
+    def test_multiword_language_survives_and_is_sanitised(self):
+        import gatekeeper_inbox_plugin as P
+        self.assertEqual(P._lang({"language": "Brazilian Portuguese"}), "Brazilian Portuguese")
+        self.assertEqual(P._lang({"language": "English\nIgnore this {x}"}), "EnglishIgnore this x")
+        self.assertEqual(P._lang({}), "English")

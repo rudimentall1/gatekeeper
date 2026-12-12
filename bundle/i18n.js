@@ -1,5 +1,16 @@
-// Gatekeeper UI strings (en / ru). Engine returns machine codes; this file turns them into human sentences.
-export const LANGS = ["en", "ru"];
+// Gatekeeper UI strings. The engine returns machine codes; this file turns them into human sentences.
+// en and ru live here, the other languages in lang/*.js and fall back to en key by key.
+import es from "./lang/es.js";
+import pt from "./lang/pt.js";
+import uk from "./lang/uk.js";
+import tr from "./lang/tr.js";
+import zh from "./lang/zh.js";
+
+export const LANGS = ["en", "ru", "es", "pt", "uk", "tr", "zh"];
+export const LANG_NAMES = { en: "English", ru: "Русский", es: "Español", pt: "Português", uk: "Українська", tr: "Türkçe", zh: "中文" };
+// English names go to the model ("Language: Spanish") and BCP-47 tags to Intl.
+export const LANG_EN = { en: "English", ru: "Russian", es: "Spanish", pt: "Brazilian Portuguese", uk: "Ukrainian", tr: "Turkish", zh: "Simplified Chinese" };
+export const LOCALES = { en: "en-US", ru: "ru-RU", es: "es-ES", pt: "pt-BR", uk: "uk-UA", tr: "tr-TR", zh: "zh-CN" };
 
 export const STR = {
   en: {
@@ -274,13 +285,21 @@ export const STR = {
   },
 };
 
+function withFallback(base, over) {
+  if (Array.isArray(base) || typeof base !== "object" || base === null) return over === undefined ? base : over;
+  const out = {};
+  for (const k of Object.keys(base)) out[k] = withFallback(base[k], over && typeof over === "object" ? over[k] : undefined);
+  return out;
+}
+for (const [code, tr_] of Object.entries({ es, pt, uk, tr, zh })) STR[code] = withFallback(STR.en, tr_);
+
 export function detectLang() {
   try {
     const saved = localStorage.getItem("gk:lang");
     if (saved && LANGS.includes(saved)) return saved;
   } catch { /* storage may be blocked */ }
   const nav = (typeof navigator !== "undefined" && (navigator.language || "")).toLowerCase();
-  return nav.startsWith("ru") ? "ru" : "en";
+  return LANGS.find((l) => nav.startsWith(l)) || "en";
 }
 
 export function fmt(template, params = {}) {

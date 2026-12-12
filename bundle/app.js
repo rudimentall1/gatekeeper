@@ -1,5 +1,5 @@
 import { AnnaAppRuntime } from "/static/anna-apps/_sdk/latest/index.js";
-import { STR, LANGS, detectLang, fmt } from "./i18n.js";
+import { STR, LANGS, LANG_NAMES, LANG_EN, LOCALES, detectLang, fmt } from "./i18n.js";
 
 const HANDLE = "gatekeeper-inbox";
 const TOOL_ID = (typeof window !== "undefined" && window.__ANNA_TOOL_IDS__?.[HANDLE]) || "tool-dev-gatekeeper-inbox";
@@ -86,7 +86,7 @@ function findingText(f) {
 }
 function money(a) {
   if (!a || a.value == null) return "";
-  return `${Number(a.value).toLocaleString(state.lang === "ru" ? "ru-RU" : "en-US", { maximumFractionDigits: 2 })} ${a.currency || ""}`.trim();
+  return `${Number(a.value).toLocaleString(LOCALES[state.lang], { maximumFractionDigits: 2 })} ${a.currency || ""}`.trim();
 }
 function dayDiff(iso) {
   if (!iso) return null;
@@ -117,7 +117,7 @@ async function refreshTasks() { const r = await call("gk_tasks", { action: "list
 
 async function runScan() {
   state.scanning = true; state.scanError = null; render();
-  const r = await call("gk_scan_inbox", { days: RANGE_DAYS, limit: 60, language: state.lang });
+  const r = await call("gk_scan_inbox", { days: RANGE_DAYS, limit: 60, language: LANG_EN[state.lang] });
   state.scanning = false;
   if (r.ok) { state.scan = r.data; refreshTasks().then(render); refreshStatus().then(render); }
   else state.scanError = r.error;
@@ -128,7 +128,7 @@ async function runCheck() {
   const c = state.check;
   if (!c.text.trim()) { c.error = { code: "generic", message: t().check.noText }; render(); return; }
   c.busy = true; c.error = null; c.result = null; render();
-  const r = await call("gk_check_text", { text: c.text, sender: c.sender || undefined, language: state.lang });
+  const r = await call("gk_check_text", { text: c.text, sender: c.sender || undefined, language: LANG_EN[state.lang] });
   c.busy = false;
   if (r.ok) { c.result = r.data.result || r.data; c.ctx = { result: c.result }; } else c.error = r.error;
   render();
@@ -139,7 +139,7 @@ async function runAsk(question) {
   const q = (question ?? a.q).trim();
   if (!q) return;
   a.q = q; a.busy = true; a.error = null; a.out = null; render();
-  const r = await call("gk_ask", { question: q, language: state.lang });
+  const r = await call("gk_ask", { question: q, language: LANG_EN[state.lang] });
   a.busy = false;
   if (r.ok) {
     a.out = r.data;
@@ -188,7 +188,7 @@ async function confirmNewDetails(r) {
 }
 async function explain(r) {
   const d = cur(); d.aiBusy = true; d.aiError = null; render();
-  const res = await call("gk_explain", { result_json: JSON.stringify(r), language: state.lang === "ru" ? "Russian" : "English" });
+  const res = await call("gk_explain", { result_json: JSON.stringify(r), language: LANG_EN[state.lang] });
   d.aiBusy = false;
   if (res.ok) d.ai = res.data; else d.aiError = res.error;
   render();
@@ -471,7 +471,9 @@ function render() {
   root.replaceChildren(...[
     h("header", null, h("div", { class: "logo" }, "G"), h("h1", null, T.appName), h("span", { class: "spacer" }),
       state.status ? h("span", { class: `pill ${g ? "on" : ""}` }, g ? T.google.connected : T.google.notConnected) : null,
-      h("button", { class: "lang", "aria-label": "Language", onclick: () => { state.lang = LANGS[(LANGS.indexOf(state.lang) + 1) % LANGS.length]; try { localStorage.setItem("gk:lang", state.lang); } catch { /* ignore */ } render(); } }, state.lang.toUpperCase())),
+      h("select", { class: "lang", "aria-label": "Language", value: state.lang,
+        onchange: (e) => { state.lang = e.target.value; try { localStorage.setItem("gk:lang", state.lang); } catch { /* ignore */ } render(); } },
+        ...LANGS.map((l) => h("option", { value: l, selected: l === state.lang }, LANG_NAMES[l]))))),
     h("p", { class: "tagline" }, T.tagline),
     h("nav", { role: "tablist" }, tabBtn("today", dangerCount ? h("span", { class: "badge" }, dangerCount) : null), tabBtn("check"), tabBtn("people"),
       tabBtn("tasks", openTasks ? h("span", { class: "badge", style: "background:var(--accent)" }, openTasks) : null)),

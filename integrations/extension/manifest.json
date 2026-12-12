@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Gatekeeper: is this a scam?",
+  "version": "0.1.0",
+  "description": "Select text in a page or webmail, right-click, and see a verdict from the local Gatekeeper rules.",
+  "permissions": ["contextMenus", "activeTab", "scripting"],
+  "host_permissions": ["http://127.0.0.1:8787/*"],
+  "background": { "service_worker": "background.js" }
+}
