@@ -5,7 +5,7 @@
     "gatekeeper-inbox": {
       "tool_id": "tool-verigate-authority-gatekeeper-inbox-qhmxxwda",
       "path": "./executas/gatekeeper-inbox",
-      "source": "cut"
+      "source": "working"
     }
   }
 }
