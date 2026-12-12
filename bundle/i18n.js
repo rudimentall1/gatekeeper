@@ -38,7 +38,7 @@ export const STR = {
       malicious_attachment: "Dangerous attachment",
     },
     today: {
-      scanNow: "Scan inbox", rescan: "Rescan", range: "Last {n} days", free: "Free · uses no AI credits",
+      scanNow: "Scan inbox", rescan: "Rescan", range: "Last {n} days", free: "Rules are free · the AI briefing uses a few Anna AI credits",
       scanning: "Reading your inbox headers…", analysing: "Analysing {n} messages…",
       connectTitle: "Connect Google to protect your inbox",
       connectBody: "Gatekeeper reads your mail read-only through Anna's Google connection. The login never reaches this app and nothing is sent anywhere. Rules run on the Anna agent at zero AI cost.",
@@ -173,7 +173,7 @@ export const STR = {
       malicious_attachment: "Опасное вложение",
     },
     today: {
-      scanNow: "Проверить почту", rescan: "Проверить снова", range: "Последние {n} дн.", free: "Бесплатно · без ИИ-кредитов",
+      scanNow: "Проверить почту", rescan: "Проверить снова", range: "Последние {n} дн.", free: "Правила бесплатны · сводка от ИИ тратит немного кредитов Anna AI",
       scanning: "Читаю заголовки писем…", analysing: "Анализирую писем: {n}…",
       connectTitle: "Подключите Google, чтобы защитить почту",
       connectBody: "Gatekeeper читает почту только для чтения через подключение Anna к Google. Ваш вход в Google не попадает в приложение, ничего никуда не отправляется. Правила работают на вашем агенте Anna без ИИ-кредитов.",
@@ -310,7 +310,7 @@ const es = {
     malicious_attachment: "Archivo adjunto peligroso",
   },
   today: {
-    scanNow: "Analizar bandeja", rescan: "Analizar de nuevo", range: "Últimos {n} días", free: "Gratis · no usa créditos de IA",
+    scanNow: "Analizar bandeja", rescan: "Analizar de nuevo", range: "Últimos {n} días", free: "Las reglas son gratis · el resumen de IA usa unos pocos créditos de Anna AI",
     scanning: "Leyendo los encabezados de tu bandeja…", analysing: "Analizando {n} mensajes…",
     connectTitle: "Conecta Google para proteger tu bandeja",
     connectBody: "Gatekeeper lee tu correo en modo solo lectura a través de la conexión de Google de Anna. Tu inicio de sesión nunca llega a esta app y no se envía nada a ningún sitio. Las reglas se ejecutan en el agente de Anna sin coste de IA.",
@@ -446,7 +446,7 @@ const pt = {
       malicious_attachment: "Anexo perigoso",
     },
     today: {
-      scanNow: "Analisar caixa de entrada", rescan: "Analisar de novo", range: "Últimos {n} dias", free: "Grátis · não usa créditos de IA",
+      scanNow: "Analisar caixa de entrada", rescan: "Analisar de novo", range: "Últimos {n} dias", free: "As regras são grátis · o resumo da IA usa poucos créditos da Anna AI",
       scanning: "Lendo os cabeçalhos da sua caixa de entrada…", analysing: "Analisando {n} mensagens…",
       connectTitle: "Conecte o Google para proteger sua caixa de entrada",
       connectBody: "O Gatekeeper lê seu e-mail somente para leitura, pela conexão do Google na Anna. Seu login nunca chega a este app e nada é enviado a lugar nenhum. As regras rodam no agente Anna, sem custo de IA.",
@@ -582,7 +582,7 @@ const uk = {
     malicious_attachment: "Небезпечне вкладення",
   },
   today: {
-    scanNow: "Сканувати пошту", rescan: "Сканувати знову", range: "Останні {n} дн.", free: "Безкоштовно · без ШІ-кредитів",
+    scanNow: "Сканувати пошту", rescan: "Сканувати знову", range: "Останні {n} дн.", free: "Правила безкоштовні · підсумок від ШІ витрачає трохи кредитів Anna AI",
     scanning: "Читаю заголовки вашої пошти…", analysing: "Аналізую повідомлень: {n}…",
     connectTitle: "Підключіть Google, щоб захистити пошту",
     connectBody: "Gatekeeper читає вашу пошту лише для перегляду через підключення Google в Anna. Дані для входу не потрапляють у цей застосунок, і нічого нікуди не надсилається. Правила працюють на агенті Anna без витрат на ШІ.",
@@ -718,7 +718,7 @@ const tr = {
     malicious_attachment: "Tehlikeli ek",
   },
   today: {
-    scanNow: "Gelen kutusunu tara", rescan: "Yeniden tara", range: "Son {n} gün", free: "Ücretsiz · yapay zekâ kredisi harcamaz",
+    scanNow: "Gelen kutusunu tara", rescan: "Yeniden tara", range: "Son {n} gün", free: "Kurallar ücretsiz · yapay zekâ özeti az miktarda Anna AI kredisi harcar",
     scanning: "Gelen kutunuzun başlıkları okunuyor…", analysing: "{n} mesaj inceleniyor…",
     connectTitle: "Gelen kutunuzu korumak için Google'ı bağlayın",
     connectBody: "Gatekeeper, postanızı Anna'nın Google bağlantısı üzerinden yalnızca okuma izniyle okur. Giriş bilgileriniz bu uygulamaya ulaşmaz ve hiçbir yere bir şey gönderilmez. Kurallar Anna ajanında, yapay zekâ maliyeti olmadan çalışır.",
@@ -854,7 +854,7 @@ const zh = {
     malicious_attachment: "危险附件",
   },
   today: {
-    scanNow: "扫描收件箱", rescan: "重新扫描", range: "最近 {n} 天", free: "免费 · 不消耗 AI 额度",
+    scanNow: "扫描收件箱", rescan: "重新扫描", range: "最近 {n} 天", free: "规则检查免费 · AI 简报会消耗少量 Anna AI 额度",
     scanning: "正在读取收件箱邮件头…", analysing: "正在分析 {n} 封邮件…",
     connectTitle: "连接 Google 以保护你的收件箱",
     connectBody: "Gatekeeper 通过 Anna 的 Google 连接以只读方式读取你的邮件。你的登录信息不会到达本应用,也不会向任何地方发送内容。规则在 Anna 智能体上运行,不消耗 AI 额度。",

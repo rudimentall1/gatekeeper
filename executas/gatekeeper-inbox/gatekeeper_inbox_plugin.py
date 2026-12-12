@@ -32,7 +32,7 @@ from gatekeeper import ask as AK  # noqa: E402
 from gatekeeper import lexicon as L, payment as P  # noqa: E402
 from gatekeeper.engine import safe_excerpt  # noqa: E402
 
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 _sampling = SamplingClient()
 _storage = StorageClient()
 _route_response = make_response_router(_sampling, _storage)
@@ -60,7 +60,8 @@ MANIFEST = {
     "description": (
         "Checks every message that asks for your money or action. Reads your Gmail (read-only, via Anna's "
         "Google authorization), spots fake senders, changed bank details and hidden instructions aimed at AI "
-        "assistants, and turns real bills into deadlines. Rules run locally at zero AI cost."
+        "assistants, and turns real bills into deadlines. Anna AI is built in: ask questions in plain words (gk_ask), "
+        "get a second reading of suspicious text and a briefing after each scan. Rules make the final verdict; the AI can only raise it."
     ),
     "author": "rudimentall1",
     "icon": "\U0001f6e1️",
@@ -76,7 +77,7 @@ MANIFEST = {
     }],
     "tools": [
         {"name": "gk_status", "description": "Connection and state summary: is Google connected, ledger size, open tasks, last scan.", "timeout": 20, "parameters": []},
-        {"name": "gk_scan_inbox", "description": "Scan recent Gmail (read-only), analyse each message with deterministic rules and return what needs attention. Zero AI cost.", "timeout": 120,
+        {"name": "gk_scan_inbox", "description": "Scan recent Gmail (read-only), analyse each message with deterministic rules and return what needs attention. Anna AI adds a second reading of suspicious messages and a short briefing (a few Anna AI credits).", "timeout": 120,
          "parameters": [_p("days", "integer", "How many days back to scan (1-30).", False, 14), _p("limit", "integer", "Maximum messages to examine (10-100).", False, 60),
                         _p("language", "string", "Language for the AI briefing, e.g. en, ru.", False, "en")]},
         {"name": "gk_check_text", "description": "Check pasted message text (plain, HTML or raw with headers). Nothing is saved.", "timeout": 30,

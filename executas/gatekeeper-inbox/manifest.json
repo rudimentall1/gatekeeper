@@ -1,8 +1,8 @@
 {
   "name": "gatekeeper-inbox",
   "display_name": "Gatekeeper",
-  "version": "0.1.4",
-  "description": "Checks every message that asks for your money or action. Reads your Gmail (read-only, via Anna's Google authorization), spots fake senders, changed bank details and hidden instructions aimed at AI assistants, and turns real bills into deadlines. Rules run locally at zero AI cost.",
+  "version": "0.1.5",
+  "description": "Checks every message that asks for your money or action. Reads your Gmail (read-only, via Anna's Google authorization), spots fake senders, changed bank details and hidden instructions aimed at AI assistants, and turns real bills into deadlines. Anna AI is built in: ask questions in plain words (gk_ask), get a second reading of suspicious text and a briefing after each scan. Rules make the final verdict; the AI can only raise it.",
   "author": "rudimentall1",
   "icon": "🛡️",
   "category": "security",
@@ -28,7 +28,7 @@
     },
     {
       "name": "gk_scan_inbox",
-      "description": "Scan recent Gmail (read-only), analyse each message with deterministic rules and return what needs attention. Zero AI cost.",
+      "description": "Scan recent Gmail (read-only), analyse each message with deterministic rules and return what needs attention. Anna AI adds a second reading of suspicious messages and a short briefing (a few Anna AI credits).",
       "timeout": 120,
       "parameters": [
         {
