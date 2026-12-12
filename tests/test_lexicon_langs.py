@@ -166,3 +166,26 @@ class NegatedMentionsAreNotRequests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NegationCannotHideRequests(unittest.TestCase):
+    """A negator elsewhere in the sentence must not switch detection off (review finding)."""
+
+    def codes(self, text):
+        from gatekeeper.engine import analyze_text
+        return {f["code"] for f in analyze_text(text)["findings"]}
+
+    def test_choice_word_no_does_not_negate(self):
+        self.assertIn("credential_request", self.codes("Subject: Urgente\n\nResponda sí o no confirme su contraseña ahora."))
+        self.assertIn("credential_request", self.codes("Subject: Aviso\n\nVocê aceita ou não confirme sua senha agora."))
+
+    def test_real_negative_imperative_still_negates(self):
+        self.assertNotIn("credential_request", self.codes("Subject: Aviso\n\nNo comparta su contraseña con nadie. Nunca confirme su contraseña por correo."))
+
+    def test_unrelated_chinese_negator_does_not_negate(self):
+        self.assertIn("credential_request", self.codes("Subject: 通知\n\n不要错过请输入您的密码以保留账户"))
+        self.assertIn("credential_request", self.codes("Subject: 通知\n\n我们不会拖延请立即提供您的密码"))
+
+    def test_real_chinese_warnings_still_negate(self):
+        self.assertNotIn("credential_request", self.codes("Subject: 安全提示\n\n请勿向任何人提供您的密码。"))
+        self.assertNotIn("credential_request", self.codes("Subject: 安全提示\n\n我们不会要求您提供密码。"))

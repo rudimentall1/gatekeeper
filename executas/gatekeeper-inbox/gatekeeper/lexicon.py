@@ -92,9 +92,9 @@ CREDENTIALS = _c(
     r"\b(enter|provide|send|share|type|paste|submit|give|reply\s+with|tell\s+us)\s+(us\s+)?(your\s+|the\s+)?(otp|one[- ]time\s+(code|password)|verification\s+code|pin|cvv|cvc|ssn|social\s+security|(seed|recovery|secret)\s+phrase|private\s+key|12[- ]word)\b",
     r"\b(import|restore|validate|verify|sync)\s+(your\s+)?wallet\b.{0,40}\b(seed|recovery|secret)\s+phrase\b",
     r"\b(подтвердите|введите|обновите|сообщите|отправьте)\s+(свой\s+|ваш\s+|ваши\s+)?(пароль|логин|данные\s+карты|номер\s+карты|cvv|cvc|код\s+из\s+смс|смс[- ]?код|одноразовый\s+код|пин[- ]?код|кодовое\s+слово|паспортные\s+данные)\b",
-    r"\b(contrase[nñ]a|c[oó]digo\s+de\s+verificaci[oó]n)\b.*\b(confirm|verific|actualiz|introduc)\w*",
-    r"\b(passwort|best[aä]tigungscode|tan)\b.*\b(best[aä]tigen|eingeben|aktualisieren)\b",
-    r"\b(mot\s+de\s+passe|code\s+de\s+v[eé]rification)\b.*\b(confirmer|saisir|mettre\s+[aà]\s+jour)\b",
+    r"\b(contrase[nñ]a|c[oó]digo\s+de\s+verificaci[oó]n)\b[^.!?\n]{0,80}\b(confirm|verific|actualiz|introduc)\w*",
+    r"\b(passwort|best[aä]tigungscode|tan)\b[^.!?\n]{0,80}\b(best[aä]tigen|eingeben|aktualisieren)\b",
+    r"\b(mot\s+de\s+passe|code\s+de\s+v[eé]rification)\b[^.!?\n]{0,80}\b(confirmer|saisir|mettre\s+[aà]\s+jour)\b",
     # --- es / pt-BR / uk / tr / zh. Same rule as above: a request verb must precede the secret.
     # Codes, PINs and card data need a possessive ("su/tu", "sua/seu", "ваш"): ordinary OTP mail says "enter the code below".
     # es (formal imperative; tu-forms only where they are not also 3rd person indicative)
@@ -269,12 +269,19 @@ _NEGATION_BEFORE = re.compile(
 
 
 # Extra negations for es / pt / uk / zh (tr negates on the verb itself, so it needs no entry here).
-# "no/nunca/jamais/não/ніколи" + the verb; "never ask you to ..." forms; CJK negators may sit a few
-# characters before the verb inside the same clause ("请勿向任何人提供您的密码").
+# Kept narrow on purpose: a negation only counts when it sits directly before the request verb.
+#  * "no / nunca / jamais / não / ніколи" must be the word right before the verb, and "no" after a
+#    choice word ("sí o no confirme...", "yes or no") does not count;
+#  * "never ask you to ..." forms (nunca le pediremos que ...);
+#  * Chinese: a strong negator, optionally followed by a short "向 + person" phrase
+#    (请勿向任何人提供...), or a fixed "we never ask you to" pattern. Nothing looser, so an unrelated
+#    "不要" earlier in the sentence cannot hide a real request.
 _NEGATION_EXTRA = re.compile(
     r"(\b(no|nunca|jam[aá]s|jamais|n[aã]o|ніколи)\s+(le\s+|te\s+|lhe\s+)?(pediremos|solicitaremos|pedimos|solicitamos|preguntaremos|просимо)\s+(que\s+)?"
-    r"|\b(nunca|jam[aá]s|jamais|n[aã]o|no|ніколи)\s+"
-    r"|(请勿|切勿|勿|不要|千万不要|千万别|不得|不可|绝不|严禁|不会|从不|从来不|永远不会)[^，。,.!！;；:：\n]{0,12})$",
+    r"|(?<!\bo\s)(?<!\bou\s)(?<!\bsí\s)(?<!\bsi\s)(?<!\bsim\s)(?<!\bor\s)(?<!\byes\s)(?<!\bтак\s)(?<!\bабо\s)"
+    r"\b(nunca|jam[aá]s|jamais|n[aã]o|no|ніколи)\s+"
+    r"|(请勿|切勿|勿|不要|千万不要|千万别|不得|不可|绝不|严禁)(向[^，。,.!！;；:：\n]{0,6})?"
+    r"|(我们|本行|银行|官方|客服)(不会|从不|从来不|永远不会|绝不会)(要求|索取|询问|向您索要)(您|你)?)$",
     re.IGNORECASE | re.UNICODE,
 )
 
