@@ -1,7 +1,7 @@
 {
   "slug": "gatekeeper-inbox",
   "name": "Gatekeeper",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "tagline": "Ask Anna AI whether an email is a scam. It checks your Gmail, flags fake invoices and changed bank details, and lists real bills.",
   "description": "Gatekeeper is an AI assistant for your inbox. Ask in plain words: \"any bills due this week?\", \"is this message from my bank real?\", or paste any suspicious email, SMS or letter. Anna AI turns your question into a precise query, reads suspicious text as a second reader, and explains the answer in your language. Transparent rules make the final call and the AI can only raise the alarm, never lower it, so a tricked model cannot clear a scam. It reads Gmail read-only and learns who you pay and where. If a sender you have paid before suddenly gives different bank or crypto details, the classic invoice-fraud trick, it flags danger and shows the old and new details side by side. It also catches lookalike domains, brand spoofing, fake login links, failed sender authentication, dangerous attachments and hidden instructions aimed at AI assistants. After a scan you get a short AI briefing, and real bills become tasks with due dates. Your Google login never reaches the app, account numbers are stored only as masked labels and hashes. Uses Anna AI credits for questions, second reading and briefings; scans and pasted-text rule checks cost nothing. Seven languages: English, Russian, Spanish, Portuguese, Ukrainian, Turkish, Chinese.",
   "category": "productivity",

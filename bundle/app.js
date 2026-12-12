@@ -262,9 +262,23 @@ function resultCard(r) {
       r.id ? h("button", { class: "btn small", onclick: () => dismiss(r) }, T.card.dismiss) : null));
 }
 
+function helpHidden() {
+  try { return localStorage.getItem("gk:help") === "1"; } catch { return false; }
+}
+
+function helpCard() {
+  const H = t().help;
+  if (!H || helpHidden()) return null;
+  return h("div", { class: "card" },
+    h("h3", { style: "margin:0 0 6px" }, H.title),
+    h("ol", { class: "small", style: "margin:0 0 8px;padding-left:20px" }, ...H.steps.map((s) => h("li", { style: "margin:3px 0" }, s))),
+    h("p", { class: "muted small", style: "margin:0 0 8px" }, H.note),
+    h("button", { class: "btn small", onclick: () => { try { localStorage.setItem("gk:help", "1"); } catch { /* ignore */ } render(); } }, H.hide));
+}
+
 function viewToday() {
   const T = t().today;
-  const out = [askBox()];
+  const out = [helpCard(), askBox()].filter(Boolean);
   const connected = state.status ? state.status.google_connected : null;
   if (state.scanError && ["google_not_connected"].includes(state.scanError.code)) {
     out.push(connectHero());
