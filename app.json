@@ -1,7 +1,7 @@
 {
   "slug": "gatekeeper-inbox",
   "name": "Gatekeeper",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "tagline": "Catches fake invoices, changed bank details and phishing in your Gmail, and turns real bills into a due-date list.",
   "description": "Gatekeeper reads your inbox read-only through Anna's Google connection and checks every message with transparent rules, so it costs no AI credits. It learns who you pay and where. If a sender you have paid before suddenly asks for different bank or crypto details, which is the classic invoice-fraud trick, it flags it as danger and shows the old and new details side by side. It also catches lookalike domains, brand spoofing, fake login links, failed sender authentication, dangerous attachments, and hidden instructions aimed at AI assistants. Real bills become tasks with due dates. You can paste any suspicious email, SMS or letter to check it without connecting anything. AI is optional and only explains a finished result in plain words; it can never change a verdict. Your Google login never reaches the app, sensitive account numbers are stored only as masked labels and hashes, and nothing is sent anywhere. English and Russian.",
   "category": "productivity",
