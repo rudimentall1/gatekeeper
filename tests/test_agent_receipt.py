@@ -65,6 +65,19 @@ class ReceiptTests(unittest.TestCase):
         base.write_text(_j.dumps({"ef" * 8: int(time.time()) + 100}))
         self.assertFalse(log.claim("ef" * 8, 4102444800, time.time()))
 
+    def test_long_or_future_receipts_rejected(self):
+        import time
+        key = RC.load_or_create_key(Path(self.tmp.name) / "k.key")
+        pub = RC.public_key_b64(key)
+        dec = {"verdict": "ok", "allow": True, "reasons": []}
+        long_lived = RC.sign_decision(key, ACTION, dec)
+        p = long_lived["payload"]; p["expires_at"] = p["issued_at"] + 10**6
+        import base64
+        long_lived["signature"] = base64.b64encode(key.sign(RC.canonical(p))).decode()
+        self.assertFalse(RC.verify_receipt(long_lived, pub, ACTION)[0])
+        future = RC.sign_decision(key, ACTION, dec, now=time.time() + 3600)
+        self.assertFalse(RC.verify_receipt(future, pub, ACTION)[0])
+
     def test_concurrent_claims_only_one_wins(self):
         import threading
         log = RC.NonceLog(Path(self.tmp.name) / "race.json")

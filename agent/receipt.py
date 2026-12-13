@@ -27,6 +27,7 @@ except ImportError:  # pragma: no cover - exercised only where the package is mi
     AVAILABLE = False
 
 TTL_SECONDS = 300
+SKEW_SECONDS = 60
 
 
 def canonical(obj) -> bytes:
@@ -135,7 +136,13 @@ def verify_receipt(receipt: dict, public_key_b64_str: str, action: Optional[dict
     if payload.get("issuer") != public_key_b64_str:
         return False, "issuer does not match the key"
     t = now if now is not None else time.time()
-    if not (isinstance(payload.get("expires_at"), int) and t <= payload["expires_at"]):
+    iat, exp = payload.get("issued_at"), payload.get("expires_at")
+    if not (isinstance(iat, int) and isinstance(exp, int)):
+        return False, "malformed times"
+    # Bounded lifetime and bounded clock skew: this also guarantees the nonce markers outlive every valid receipt.
+    if exp - iat > TTL_SECONDS or iat > t + SKEW_SECONDS:
+        return False, "receipt lifetime or issue time out of range"
+    if t > exp:
         return False, "expired"
     if action is not None and payload.get("action_digest") != action_digest(action):
         return False, "receipt is for a different action"
