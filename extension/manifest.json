@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gatekeeper",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Stops payment-redirect fraud and prompt injection before you or your AI assistant act on a message. Works offline; nothing leaves your device.",
   "icons": {
     "16": "icons/icon16.png",
@@ -23,7 +23,9 @@
   },
   "permissions": [
     "contextMenus",
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting"
   ],
   "content_scripts": [
     {

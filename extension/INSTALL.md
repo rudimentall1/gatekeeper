@@ -28,8 +28,9 @@ Firefox only keeps unsigned extensions until you close it.
 
 - **Right-click selected text → "Check with Gatekeeper".** The toolbar icon shows `OK`, `?` or `!`; click it to see why.
 - **Paste a message** into the popup and press Check.
-- **Gmail:** open a message; a small badge at the bottom right shows the verdict. Click it to hide it.
-- **Ledger tab:** the people and payment details you have verified. After you confirm a bank detail by phone, press "I verified this by phone" once. From then on, a different account from that sender shows a red alert. "Verify audit chain" tells you whether the ledger was changed outside Gatekeeper.
+- **Scan this page:** in the popup, press "Scan this page" on any website. Gatekeeper reads what you see and also what you cannot (white-on-white text, zero-size text, HTML comments, image alt text) and tells you if the page hides instructions for AI browsing agents. It only reads the tab you are on, only when you press the button.
+- **Gmail:** links whose text says one site but go to another get a red outline and ask before opening. Open a message; a small badge at the bottom right shows the verdict. Click it to hide it.
+- **Ledger tab:** the people and payment details you have verified. After you confirm a bank detail by phone, press "I verified this by phone" once. From then on, a different account from that sender shows a red alert. "Verify chain" tells you whether the ledger was changed outside Gatekeeper. Export saves it to a file; Import restores it (refused if the file was edited).
 - **Settings (⚙):** language, and the optional AI second reader. It is off by default. If you turn it on, the cleaned text is sent to the address you enter; use a local model (Ollama) if you want it to stay on your machine. The AI can only raise a verdict, never lower it.
 
 ## Remove it

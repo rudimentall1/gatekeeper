@@ -1,4 +1,5 @@
-import { analyzeText } from "../engine/engine.js";
+import { analyzeText, analyze } from "../engine/engine.js";
+import { collectPage } from "./pagecollect.js";
 import * as LG from "../engine/ledger.js";
 import * as P from "../engine/payment.js";
 import { getLedger, saveLedger, getSettings, getLast, saveLast, nowIso } from "./store.js";
@@ -78,6 +79,45 @@ $("trust").addEventListener("click", async () => {
   $("note").textContent = "Saved. Future changes to these details will raise a red alert.";
 });
 $("verify").addEventListener("click", drawLedger);
+
+// Scan the page in the active tab, including text a reader cannot see. Needs a user click (activeTab).
+$("page").addEventListener("click", async () => {
+  $("note").textContent = "";
+  try {
+    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !/^https?:/.test(tab.url || "")) { $("result").textContent = "Open a normal web page first."; return; }
+    const [{ result: page }] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: collectPage });
+    const msg = { id: "page", source: "web", from: "", reply_to: "", subject: page.title, auth: "", has_headers: false,
+      text: page.text, hidden_text: page.hidden_text, links: page.links, attachments: [], date: "" };
+    const r = analyze(msg, await getLedger());
+    current = { result: r, text: page.text };
+    renderResult($("result"), r, lang);
+    $("learnRow").classList.add("hidden");
+    const hid = page.hidden_text.length;
+    $("note").textContent = "Scanned " + new URL(page.url).host + " on this device: " + page.text.length + " visible and " + hid + " hidden characters read.";
+  } catch (e) {
+    $("result").textContent = "Could not read this page (browser pages and the store cannot be scanned).";
+  }
+});
+
+$("export").addEventListener("click", async () => {
+  const blob = new Blob([JSON.stringify(await getLedger(), null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "gatekeeper-ledger.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$("import").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const f = $("file").files[0]; if (!f) return;
+  try {
+    const incoming = LG.normalise(JSON.parse(await f.text()));
+    const chain = LG.verifyChain(incoming);
+    if (!chain.ok) { $("chain").textContent = "Import refused: the audit chain in that file is broken (it was edited)."; return; }
+    if (!confirm("Replace your ledger with this file? It has " + Object.keys(incoming.senders).length + " senders. Only import a file you exported yourself.")) return;
+    await saveLedger(incoming); drawLedger();
+  } catch { $("chain").textContent = "Import refused: not a Gatekeeper ledger."; }
+  $("file").value = "";
+});
 $("tCheck").addEventListener("click", () => show("check"));
 $("tLedger").addEventListener("click", () => show("ledger"));
 $("tOpt").addEventListener("click", () => api.runtime.openOptionsPage());

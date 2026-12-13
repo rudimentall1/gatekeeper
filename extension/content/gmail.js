@@ -3,11 +3,12 @@
 (async () => {
   const api = typeof browser !== "undefined" ? browser : chrome;
   const url = (p) => api.runtime.getURL(p);
-  let engine, store, render;
+  let engine, store, render, D;
   try {
     engine = await import(url("engine/engine.js"));
     store = await import(url("ui/store.js"));
     render = await import(url("ui/render.js"));
+    D = await import(url("engine/domains.js"));
   } catch (e) { return; }
 
   const SEL = { message: "div.adn", sender: "span.gD", subject: "h2.hP", body: "div.a3s" };
@@ -52,6 +53,27 @@
     };
   }
 
+  // A link whose visible text names one site while the address goes to another is the classic phishing link.
+  // Outline it and ask before following it. Only anchors inside the open message body are touched.
+  function guardLinks(body) {
+    for (const a of body.querySelectorAll("a[href]")) {
+      if (a.dataset.gkChecked) continue;
+      a.dataset.gkChecked = "1";
+      const txt = (a.textContent || "").trim();
+      const m = txt.match(/^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[\/:?#]|$)/i);
+      let host = "";
+      try { host = new URL(a.href).hostname; } catch { continue; }
+      if (!m || host.endsWith("google.com") || host.endsWith("gmail.com")) continue;
+      if (D.registrable(m[1].toLowerCase()) !== D.registrable(host.toLowerCase())) {
+        a.style.outline = "2px solid #c0392b";
+        a.title = "Gatekeeper: this link says " + m[1] + " but goes to " + host;
+        a.addEventListener("click", (e) => {
+          if (!confirm("Gatekeeper: this link says " + m[1] + " but goes to " + host + ". Open it anyway?")) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
+      }
+    }
+  }
+
   let timer = null;
   async function scanNow() {
     const boxes = document.querySelectorAll(SEL.message);
@@ -65,15 +87,18 @@
     const ledger = await store.getLedger();
     const lang = render.pickLang((await store.getSettings()).lang);
     const r = engine.analyze(msg, ledger);
+    guardLinks(box.querySelector(SEL.body));
     badge.style.background = COLORS[r.verdict];
     badge.textContent = "";
     const h = document.createElement("strong");
     h.textContent = "Gatekeeper: " + render.strings(lang).verdict[r.verdict];
     badge.appendChild(h);
-    for (const line of render.reasonLines(r, lang).slice(0, 2)) {
-      const p = document.createElement("div"); p.textContent = line.text; badge.appendChild(p);
+    const lines = render.reasonLines(r, lang);
+    for (const line of lines.slice(0, r.verdict === "ok" ? 0 : 5)) {
+      const p = document.createElement("div"); p.style.marginTop = "4px"; p.textContent = line.text; badge.appendChild(p);
     }
-    if (r.verdict === "ok") { setTimeout(() => { badge.style.display = "none"; }, 4000); }
+    // Clean mail: confirm quietly and get out of the way. Anything else stays until you dismiss it.
+    if (r.verdict === "ok") { setTimeout(() => { badge.style.display = "none"; }, 2500); }
     badge.style.display = "block";
   }
   new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(scanNow, 600); }).observe(document.body, { childList: true, subtree: true });

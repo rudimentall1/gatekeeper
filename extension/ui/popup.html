@@ -23,7 +23,7 @@ ul{margin:4px 0;padding-left:18px}li.danger{color:var(--danger)}li.warn{color:va
 <main>
 <section id="vCheck">
   <textarea id="text" placeholder="Paste a message, email or invoice text…"></textarea>
-  <div class="row"><button id="go" class="primary" type="button">Check</button><button id="useLast" type="button">Last selection</button></div>
+  <div class="row"><button id="go" class="primary" type="button">Check</button><button id="page" type="button">Scan this page</button><button id="useLast" type="button">Last selection</button></div>
   <div id="result"></div>
   <div id="learnRow" class="hidden">
     <p class="hint" id="learnInfo"></p>
@@ -32,7 +32,7 @@ ul{margin:4px 0;padding-left:18px}li.danger{color:var(--danger)}li.warn{color:va
   <p id="note" class="hint"></p>
 </section>
 <section id="vLedger" class="hidden">
-  <div class="row"><button id="verify" type="button">Verify audit chain</button></div>
+  <div class="row"><button id="verify" type="button">Verify chain</button><button id="export" type="button">Export</button><button id="import" type="button">Import</button><input id="file" type="file" accept="application/json" class="hidden"></div>
   <p id="chain" class="hint"></p><div id="people"></div>
 </section>
 </main>

@@ -18,6 +18,7 @@ Open source (MIT).
 
 **Permission justifications**
 - `contextMenus`: the right-click "Check with Gatekeeper" on selected text.
+- `activeTab` and `scripting`: only when you press "Scan this page", to read the current tab (visible and hidden text) on this device.
 - `storage`: keeps the ledger, settings and last result on the device.
 - Host access `https://mail.google.com/*` (content script): reads the open message on screen to show a verdict badge. Nothing is transmitted.
 - No remote code. No analytics. No data sold or shared.
