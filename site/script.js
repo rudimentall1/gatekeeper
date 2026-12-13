@@ -4,7 +4,8 @@ import { analyzeText } from "./engine/engine.js";
 import { scan, checkAction } from "./engine/agentguard.js";
 import * as LG from "./engine/ledger.js";
 import * as P from "./engine/payment.js";
-import { renderResult, pickLang } from "./ui/render.js";
+import { renderResult } from "./ui/render.js";
+import { PAGE_LANGS, PAGE_LANG_NAMES, pageLang, setPageLang, T } from "./ui/page-i18n.js";
 
 const KEY = "gatekeeper.ledger.v1";
 const nowIso = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
@@ -90,26 +91,45 @@ class GatekeeperPage {
 export class App {
   static page = new GatekeeperPage(typeof localStorage !== "undefined" ? localStorage : { getItem: () => null, setItem() {} });
 
+  static lang = "en";
+
+  /** Fill every [data-i18n] element, then redraw what depends on the language. */
+  static applyLang(lang) {
+    App.lang = lang;
+    setPageLang(lang);
+    document.documentElement.lang = lang;
+    for (const el of document.querySelectorAll("[data-i18n]")) if (!el.dataset.settled) el.textContent = T(lang, el.dataset.i18n);
+    for (const el of document.querySelectorAll("[data-i18n-ph]")) el.setAttribute("placeholder", T(lang, el.dataset.i18nPh));
+    const sel = document.getElementById("lang");
+    if (sel && sel.value !== lang) sel.value = lang;
+    App.drawLedger();
+    const res = document.getElementById("result");
+    if (res && App.lastResult) renderResult(res, App.lastResult, lang);
+  }
+
   static wire() {
     const $ = (id) => document.getElementById(id);
-    const lang = pickLang("");
+    const sel = $("lang");
+    for (const l of PAGE_LANGS) { const o = document.createElement("option"); o.value = l; o.textContent = PAGE_LANG_NAMES[l]; sel.appendChild(o); }
+    sel.addEventListener("change", () => App.applyLang(sel.value));
     $("scan").addEventListener("click", () => {
       const r = App.page.scanText($("text").value);
-      if (!r.ok) { $("result").textContent = r.reason; return; }
+      if (!r.ok) { App.lastResult = null; $("result").textContent = T(App.lang, "needText"); return; }
       const full = analyzeText($("text").value.slice(0, 24000), App.page.loadLedger());
       full.verdict = r.verdict;
-      renderResult($("result"), full, lang);
+      App.lastResult = full;
+      renderResult($("result"), full, App.lang);
     });
     $("forget").addEventListener("click", () => { localStorage.removeItem(KEY); App.drawLedger(); });
-    App.drawLedger();
+    App.applyLang(pageLang());
   }
 
   static drawLedger() {
     const box = document.getElementById("ledger");
     if (!box) return;
     const s = App.page.getState();
-    box.textContent = s.total ? s.senders.map((r) => r.domain + (r.accounts.length ? " — " + r.accounts.join(", ") : "")).join("\n") : "Nothing saved yet.";
-    document.getElementById("chain").textContent = s.auditChain.ok ? "Audit chain intact (" + s.auditChain.entries + " entries)." : "Audit chain BROKEN.";
+    box.textContent = s.total ? s.senders.map((r) => r.domain + (r.accounts.length ? " — " + r.accounts.join(", ") : "")).join("\n") : T(App.lang, "empty");
+    document.getElementById("chain").textContent = s.auditChain.ok ? T(App.lang, "chainOk", { n: s.auditChain.entries }) : T(App.lang, "chainBad");
   }
 }
 

@@ -73,3 +73,17 @@ test("manifest: static, closed peers, no key or secret anywhere in published fil
     assert.ok(!/sk-[A-Za-z0-9]{20,}|api[_-]?key["']?\s*[:=]\s*["'][A-Za-z0-9]{16,}/i.test(t), f);
   }
 });
+
+test("page translations: every language has every key, placeholders match, no empty strings", async () => {
+  const { PAGE, PAGE_LANGS, T } = await load("ui/page-i18n.js");
+  const keys = Object.keys(PAGE.en);
+  for (const l of PAGE_LANGS) {
+    assert.deepEqual(Object.keys(PAGE[l]).sort(), [...keys].sort(), l + " keys");
+    for (const k of keys) {
+      assert.ok(PAGE[l][k].trim().length >= 2, `${l}.${k} empty`);
+      assert.deepEqual((PAGE[l][k].match(/\{\w+\}/g) || []).sort(), (PAGE.en[k].match(/\{\w+\}/g) || []).sort(), `${l}.${k} placeholders`);
+    }
+  }
+  assert.match(T("ru", "chainOk", { n: 3 }), /3/);
+  assert.equal(T("xx", "check"), "Check"); // unknown language falls back to English
+});

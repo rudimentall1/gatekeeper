@@ -32,36 +32,36 @@ a{color:inherit}
 </head>
 <body>
 <header>
-  <h1>Gatekeeper Desk</h1>
-  <p class="lead">A guard between your inbox and your AI assistant. Paste anything you are about to act on, or let an AI agent ask this page first.</p>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><h1>Gatekeeper Desk</h1><label>Language <select id="lang" aria-label="Language"></select></label></div>
+  <p class="lead" data-i18n="lead"></p>
 </header>
 
 <div class="cards">
-  <div class="card"><h3>Changed bank details</h3><p>Remembers where each sender normally asks you to pay. A different account from the same sender, or an account that belongs to another company, is a red alert.</p></div>
-  <div class="card"><h3>Attacks on AI agents</h3><p>Hidden or overriding instructions, forged system roles and tool calls, data-stealing image links, invisible characters, encoded payloads.</p></div>
-  <div class="card"><h3>Rules decide, not a model</h3><p>The verdict comes from deterministic rules in your browser. An AI can explain it but cannot make it milder.</p></div>
+  <div class="card"><h3 data-i18n="c1t"></h3><p data-i18n="c1d"></p></div>
+  <div class="card"><h3 data-i18n="c2t"></h3><p data-i18n="c2d"></p></div>
+  <div class="card"><h3 data-i18n="c3t"></h3><p data-i18n="c3d"></p></div>
 </div>
 
 <section aria-labelledby="check-h">
-  <h2 id="check-h">Check a message</h2>
-  <textarea id="text" aria-label="Text to check" placeholder="Paste an email, an invoice, a web page or another agent's answer…"></textarea>
-  <div class="row"><button id="scan" type="button">Check</button></div>
+  <h2 id="check-h" data-i18n="checkH"></h2>
+  <textarea id="text" aria-label="Text to check" data-i18n-ph="ph"></textarea>
+  <div class="row"><button id="scan" type="button" data-i18n="check"></button></div>
   <div id="result" aria-live="polite"></div>
 </section>
 
 <section aria-labelledby="ledger-h">
-  <h2 id="ledger-h">Your ledger</h2>
-  <p class="hint">Verified senders and masked accounts. Stored only in this browser (localStorage on this site). Anyone who can run scripts on this origin could read it, so this page loads no third-party scripts.</p>
+  <h2 id="ledger-h" data-i18n="ledgerH"></h2>
+  <p class="hint" data-i18n="ledgerNote"></p>
   <pre id="ledger" aria-live="polite"></pre>
   <p id="chain" class="hint"></p>
-  <div class="row"><button id="forget" class="ghost" type="button">Delete my ledger</button></div>
+  <div class="row"><button id="forget" class="ghost" type="button" data-i18n="del"></button></div>
 </section>
 
 <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-  <h2 id="assistant-heading">Ask Gatekeeper Desk</h2>
-  <p>Ask the assistant to check a message, to check a payment before you make it, or to save an account you verified by phone.</p>
-  <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens. The verdict itself always comes from the rules, not from the model.</p>
-  <p id="assistant-status" role="status" translate="no">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <h2 id="assistant-heading" data-i18n="askH"></h2>
+  <p data-i18n="askP"></p>
+  <p class="assistant-note" data-i18n="note"></p>
+  <p id="assistant-status" role="status" translate="no" data-i18n="boot"></p>
   <div id="agent-app" translate="no">
     <div data-ns-slot="header"></div>
     <div class="assistant-panels">
@@ -73,7 +73,7 @@ a{color:inherit}
 </section>
 
 <footer>
-  <p>Open source (MIT): <a href="https://github.com/rudimentall1/gatekeeper">github.com/rudimentall1/gatekeeper</a>. Browser runtime by Cognizant AI Labs (Apache-2.0), unmodified. Rules can be bypassed; confirm new bank details by phone. Built with AI assistance (Claude).</p>
+  <p><span data-i18n="f1"></span> <a href="https://github.com/rudimentall1/gatekeeper">github.com/rudimentall1/gatekeeper</a>. <span data-i18n="f2"></span></p>
 </footer>
 </body>
 </html>

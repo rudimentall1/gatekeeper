@@ -5,6 +5,7 @@
 // keeps the page object. Delete the import if reviewDetails() does not need it, as in
 // live URL mode.
 import { App } from "./script.js";
+import { pageLang, T } from "./ui/page-i18n.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -17,7 +18,7 @@ export class AssistantMount {
   /**
    * The first chat message once the visitor has a key: what the assistant can do here.
    */
-  static GREETING = "I can check a message for fraud and for hidden instructions aimed at AI, compare a payment with the accounts you verified, and save a verified account once you confirm.";
+  static get GREETING() { return T(pageLang(), "greeting"); }
 
   /**
    * The confirmation dialog's words for each irreversible action. Name each button after
@@ -25,11 +26,10 @@ export class AssistantMount {
    * leave this empty.
    */
   static DIALOGS = {
-    add_to_ledger: {
-      title: "Save this account as verified?",
-      sentence: "From now on this account will be accepted for this payee, and any different account from them will raise a red alert. Save it only if you confirmed it yourself by phone or on the company's own site.",
-      confirm: "Save the account",
-      decline: "Don't save",
+    // A getter, so the dialog speaks the language chosen on the page when it opens.
+    get add_to_ledger() {
+      const l = pageLang();
+      return { title: T(l, "dTitle"), sentence: T(l, "dSentence"), confirm: T(l, "dConfirm"), decline: T(l, "dDecline") };
     },
   };
 
@@ -54,6 +54,7 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       const needsKey = AssistantMount.needsKey(booted.engine);
+      status.dataset.settled = "1";  // the page translation must no longer overwrite the real status
       status.textContent = needsKey
         ? "Assistant needs your AI provider key. Add it in AI model settings below."
         : "Assistant connected to this page.";
@@ -64,6 +65,7 @@ export class AssistantMount {
     } catch (error) {
       // The page must keep working without the assistant.
       // Show the real reason: "could not load" alone gives the visitor and the owner nothing to act on.
+      status.dataset.settled = "1";
       const why = String((error && error.message) || error || "unknown error").slice(0, 160);
       status.textContent = "The assistant could not load (" + why + "). You can still use the page directly. If you used browser translation, turn it off for this page and reload.";
       console.error("Assistant startup failed", error);
