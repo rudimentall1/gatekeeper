@@ -59,7 +59,7 @@ class PackageTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class JsParity(unittest.TestCase):
     def test_js_engine_matches_python(self):
-        r = subprocess.run(["node", "--test", str(HERE / "js" / "parity.test.mjs")], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+        r = subprocess.run(["node", "--test", str(HERE / "js" / "parity.test.mjs"), str(HERE / "js" / "site.test.mjs")], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-500:])
 
 
