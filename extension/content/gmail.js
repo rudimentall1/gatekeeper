@@ -63,7 +63,8 @@
       const m = txt.match(/^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[\/:?#]|$)/i);
       let host = "";
       try { host = new URL(a.href).hostname; } catch { continue; }
-      if (!m || host.endsWith("google.com") || host.endsWith("gmail.com")) continue;
+      const regHost = D.registrable(host.toLowerCase().replace(/\.$/, ""));
+      if (!m || ["google.com", "gmail.com"].includes(regHost)) continue;  // exact registrable domain, never a suffix test
       if (D.registrable(m[1].toLowerCase()) !== D.registrable(host.toLowerCase())) {
         a.style.outline = "2px solid #c0392b";
         a.title = "Gatekeeper: this link says " + m[1] + " but goes to " + host;
