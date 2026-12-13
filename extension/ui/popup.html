@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Gatekeeper</title>
+<style>
+:root{--bg:#fff;--fg:#1a1d21;--mut:#5f6b7a;--line:#dde2e8;--ok:#1e8e4e;--check:#b7791f;--danger:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#14181d;--fg:#e8ecf0;--mut:#9aa6b4;--line:#2b333c}}
+body{margin:0;width:380px;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif}
+header{display:flex;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+header button{flex:1}
+main{padding:12px}
+textarea{width:100%;box-sizing:border-box;height:120px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}
+button{background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+button.primary{background:#2d6cdf;border-color:#2d6cdf;color:#fff}
+button.on{border-color:#2d6cdf}
+.verdict{font-weight:700;font-size:16px;margin:10px 0 4px}.verdict.ok{color:var(--ok)}.verdict.check{color:var(--check)}.verdict.danger{color:var(--danger)}
+ul{margin:4px 0;padding-left:18px}li.danger{color:var(--danger)}li.warn{color:var(--check)}
+.hint{color:var(--mut)}.row{display:flex;gap:6px;margin-top:8px}
+.dom{border-bottom:1px solid var(--line);padding:6px 0}.dom small{color:var(--mut);display:block}
+.hidden{display:none}
+</style></head>
+<body>
+<header><button id="tCheck" class="on" type="button">Check</button><button id="tLedger" type="button">Ledger</button><button id="tOpt" type="button">⚙</button></header>
+<main>
+<section id="vCheck">
+  <textarea id="text" placeholder="Paste a message, email or invoice text…"></textarea>
+  <div class="row"><button id="go" class="primary" type="button">Check</button><button id="useLast" type="button">Last selection</button></div>
+  <div id="result"></div>
+  <div id="learnRow" class="row hidden"><button id="trust" type="button"></button></div>
+  <p id="note" class="hint"></p>
+</section>
+<section id="vLedger" class="hidden">
+  <div class="row"><button id="verify" type="button">Verify audit chain</button></div>
+  <p id="chain" class="hint"></p><div id="people"></div>
+</section>
+</main>
+<script type="module" src="popup.js"></script>
+</body></html>
