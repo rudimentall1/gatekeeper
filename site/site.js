@@ -63,7 +63,9 @@ export class AssistantMount {
       return booted.engine;
     } catch (error) {
       // The page must keep working without the assistant.
-      status.textContent = "The assistant could not load. You can still use the page directly.";
+      // Show the real reason: "could not load" alone gives the visitor and the owner nothing to act on.
+      const why = String((error && error.message) || error || "unknown error").slice(0, 160);
+      status.textContent = "The assistant could not load (" + why + "). You can still use the page directly. If you used browser translation, turn it off for this page and reload.";
       console.error("Assistant startup failed", error);
       return null;
     }
