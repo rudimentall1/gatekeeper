@@ -73,7 +73,10 @@ def learn(ledger: dict, *, domain: str, email: str, name: str, now: str, facts: 
     """Record a clean, authenticated message. No-op unless ``trust`` is True."""
     if not trust or not domain:
         return
+    is_new = domain not in ledger["senders"]
     s = ledger["senders"].setdefault(domain, {"first": now, "last": now, "count": 0, "names": [], "addrs": [], "trusted": True})
+    if is_new:
+        audit(ledger, "learn_sender", domain, now)
     s["last"] = now
     s["count"] = int(s.get("count", 0)) + 1
     s["trusted"] = True
@@ -89,6 +92,7 @@ def learn(ledger: dict, *, domain: str, email: str, name: str, now: str, facts: 
             rec["count"] = int(rec.get("count", 0)) + 1
         elif len(meths) < MAX_METHODS_PER_SENDER:
             meths[m["key"]] = {"kind": m["kind"], "mask": m["mask"], "first": now, "last": now, "count": 1, "trusted": True}
+            audit(ledger, "learn_method", domain, now)
     amt = facts.get("amount")
     if amt:
         hist = ledger["amounts"].setdefault(domain, {}).setdefault(amt["currency"], [])
@@ -98,6 +102,7 @@ def learn(ledger: dict, *, domain: str, email: str, name: str, now: str, facts: 
 
 
 def confirm_sender(ledger: dict, *, domain: str, name: str, email: str, now: str) -> None:
+    audit(ledger, "confirm_sender", domain, now)
     s = ledger["senders"].setdefault(domain, {"first": now, "last": now, "count": 0, "names": [], "addrs": [], "trusted": True})
     s["trusted"] = True
     s["last"] = now
@@ -112,6 +117,7 @@ def confirm_methods(ledger: dict, *, domain: str, methods: list[dict], now: str)
     """User-verified payment destinations (e.g. after a phone call)."""
     meths = ledger["methods"].setdefault(domain, {})
     added = 0
+    audit(ledger, "confirm_methods", domain, now, len(methods))
     for m in methods:
         if m["key"] in meths:
             meths[m["key"]]["trusted"] = True
@@ -124,15 +130,60 @@ def confirm_methods(ledger: dict, *, domain: str, methods: list[dict], now: str)
 
 def replace_methods(ledger: dict, *, domain: str, methods: list[dict], now: str) -> None:
     """User verified that the *new* details are the real ones: retire the old."""
+    audit(ledger, "replace_methods", domain, now, len(methods))
     ledger["methods"][domain] = {}
     confirm_methods(ledger, domain=domain, methods=methods, now=now)
 
 
-def forget(ledger: dict, domain: str) -> bool:
+def forget(ledger: dict, domain: str, now: str = "") -> bool:
+    audit(ledger, "forget", domain, now)
     existed = domain in ledger["senders"] or domain in ledger["methods"]
     for k in ("senders", "methods", "amounts"):
         ledger[k].pop(domain, None)
     return existed
+
+
+def owner_of(ledger: dict, key: str, exclude: str = "") -> str:
+    """Domain that has this payment destination as a trusted one (other than ``exclude``), else ''."""
+    for dom, meths in ledger["methods"].items():
+        if dom != exclude and meths.get(key, {}).get("trusted"):
+            return dom
+    return ""
+
+
+# ----------------------------------------------------------------- audit chain
+# Every change to the ledger is appended to a hash chain. Editing or deleting an old entry (by malware, a bad
+# sync, or a prompt-injected agent with file access) breaks verification. It is tamper-evident, not tamper-proof.
+
+MAX_AUDIT = 100
+
+
+def _entry_hash(prev: str, e: dict) -> str:
+    import hashlib
+    body = "|".join([prev, str(e.get("t", "")), str(e.get("a", "")), str(e.get("d", "")), str(e.get("n", ""))])
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:24]
+
+
+def audit(ledger: dict, action: str, domain: str, now: str, n: int = 0) -> None:
+    chain = ledger.setdefault("audit", [])
+    prev = chain[-1]["h"] if chain else ledger.get("audit_base", "")
+    e = {"t": now, "a": action, "d": domain, "n": n}
+    e["h"] = _entry_hash(prev, e)
+    chain.append(e)
+    if len(chain) > MAX_AUDIT:
+        drop = len(chain) - MAX_AUDIT
+        ledger["audit_base"] = chain[drop - 1]["h"]
+        del chain[:drop]
+
+
+def verify_chain(ledger: dict) -> dict:
+    chain = ledger.get("audit") or []
+    prev = ledger.get("audit_base", "")
+    for i, e in enumerate(chain):
+        if not isinstance(e, dict) or e.get("h") != _entry_hash(prev, e):
+            return {"ok": False, "broken_at": i, "entries": len(chain)}
+        prev = e["h"]
+    return {"ok": True, "entries": len(chain)}
 
 
 def summary(ledger: dict) -> dict:
@@ -145,4 +196,4 @@ def summary(ledger: dict) -> dict:
             "methods": [{"key": k, "kind": v["kind"], "mask": v["mask"], "trusted": bool(v.get("trusted")), "last": v.get("last")} for k, v in meths.items()],
         })
     rows.sort(key=lambda r: r.get("last") or "", reverse=True)
-    return {"senders": rows, "total": len(rows)}
+    return {"senders": rows, "total": len(rows), "audit": verify_chain(ledger)}

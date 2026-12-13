@@ -13,6 +13,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Optional
 
+from . import agentguard as AG
 from . import domains as D
 from . import ledger as LG
 from . import lexicon as L
@@ -53,6 +54,9 @@ W = {
     "payment_first_seen": 8, "crypto_payment_request": 28, "amount_unusual": 20, "new_sender": 5,
     "attachment_dangerous": 35, "attachment_double_ext": 40, "attachment_macro": 18, "attachment_html": 20,
     "ai_injection": 30, "ai_injection_hidden": 55, "hidden_text_present": 8,
+    "ai_role_spoof": 25, "ai_tool_forgery": 30, "ai_exfil_beacon": 50, "ai_exfil_instruction": 45,
+    "ai_unicode_smuggling": 55, "ai_encoded_payload": 55, "ai_delimiter_escape": 30,
+    "payment_account_of_other_sender": 30, "payment_country_changed": 15,
     "trusted_sender": -15,
 }
 SEVERITY = {"info": 0, "warn": 1, "danger": 2}
@@ -263,6 +267,12 @@ def analyze(
         f.add("ai_injection", "warn", {"snippet": inj_visible})
     elif len(hidden) > 60:
         f.add("hidden_text_present", "warn", {"chars": len(hidden)})
+    # Techniques beyond plain "ignore previous instructions": forged roles and tool calls, exfiltration beacons,
+    # invisible unicode, encoded payloads, wrapper-closing tags. See agentguard.py.
+    guard = AG.scan(text, hidden)
+    for t in guard["techniques"]:
+        if t["code"] != "instruction_override":
+            f.add("ai_" + t["code"], t["severity"], {"snippet": t["evidence"], "where": t["channel"]})
 
     # --- 6. attachments ----------------------------------------------------
     for fn in attachments:
@@ -293,12 +303,21 @@ def analyze(
                         "new": [m["mask"] for m in new][:3],
                         "kind": new[0]["kind"],
                     })
+                    old_cc = {v["mask"][:2] for v in trusted.values() if v.get("kind") == "iban"}
+                    new_cc = {m["mask"][:2] for m in new if m["kind"] == "iban"}
+                    if old_cc and new_cc and not new_cc & old_cc:
+                        f.add("payment_country_changed", "warn", {"old": sorted(old_cc), "new": sorted(new_cc)})
                 else:
                     f.add("payment_method_new_for_known_sender", "warn", {"new": [m["mask"] for m in new][:3]})
         elif known:
             f.add("payment_first_seen", "info", {"methods": [m["mask"] for m in methods][:3]})
         elif not known:
             f.add("payment_first_seen", "warn", {"methods": [m["mask"] for m in methods][:3]})
+    for m in methods:
+        owner = LG.owner_of(ledger, m["key"], exclude=dom or "")
+        if owner:
+            f.add("payment_account_of_other_sender", "danger", {"mask": m["mask"], "owner": owner})
+            break
     crypto = [m for m in methods if m["kind"] in ("eth", "btc", "tron")]
     if crypto and not (dom and LG.trusted_methods(ledger, dom)):
         f.add("crypto_payment_request", "warn", {"methods": [m["mask"] for m in crypto][:3]})
@@ -326,6 +345,8 @@ def analyze(
         "brand_in_domain_unofficial", "mixed_script_domain", "punycode_domain", "link_text_mismatch",
         "link_lookalike", "link_brand_unofficial", "link_userinfo", "link_ip_host", "link_punycode",
         "payment_details_changed", "attachment_double_ext", "attachment_dangerous", "ai_injection_hidden", "ai_injection",
+        "ai_role_spoof", "ai_tool_forgery", "ai_exfil_beacon", "ai_exfil_instruction", "ai_unicode_smuggling",
+        "ai_encoded_payload", "ai_delimiter_escape", "payment_account_of_other_sender",
     )
     # The unsubscribe header is sender-controlled, so it only relaxes things when the
     # mail also came through a server that passed SPF or DKIM.
@@ -357,7 +378,7 @@ def analyze(
         hard.append("brand_impersonation")
     if f.has("crypto_payment_request") and f.has("urgency", "threat", "payment_pressure", "secrecy"):
         hard.append("crypto_under_pressure")
-    if f.has("ai_injection_hidden"):
+    if f.has("ai_injection_hidden", "ai_exfil_beacon", "ai_exfil_instruction", "ai_unicode_smuggling", "ai_encoded_payload"):
         hard.append("hidden_ai_instructions")
     if f.has("credential_request") and (off_brand_link or f.has("attachment_html")):
         hard.append("credential_phish")
@@ -377,7 +398,7 @@ def analyze(
 
     # --- 10. classification ------------------------------------------------
     codes = {i["code"] for i in f.items}
-    if "hidden_ai_instructions" in hard or "ai_injection" in codes:
+    if "hidden_ai_instructions" in hard or codes & {"ai_injection", "ai_role_spoof", "ai_tool_forgery", "ai_delimiter_escape"}:
         kind = "inbox_attack"
     elif codes & {"payment_details_changed", "crypto_payment_request"} or ("payment_pressure" in codes and verdict != "ok"):
         kind = "payment_fraud"
