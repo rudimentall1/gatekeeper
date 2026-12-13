@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gatekeeper Desk</title>
+<meta name="description" content="Checks text for payment fraud and for instructions aimed at AI assistants. Runs in your browser; your ledger never leaves it.">
+<link rel="stylesheet" href="assistant.css">
+<style>
+:root{--bg:#ffffff;--fg:#14181d;--mut:#586373;--line:#d9dee5;--ok:#1e7a46;--check:#9a6700;--danger:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#12161b;--fg:#e8ecf0;--mut:#a0abb8;--line:#2a323b;--ok:#4cc380;--check:#e0b23d;--danger:#ff7b6e}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:24px 16px 64px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+h1{margin:0 0 4px}h2{margin-top:32px}
+.lead{color:var(--mut);margin-top:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:20px 0}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{margin:0 0 6px;font-size:16px}
+textarea{width:100%;min-height:150px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+button{background:#1d4ed8;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}
+button.ghost{background:transparent;color:inherit;border:1px solid var(--line)}
+.verdict{font-weight:700;font-size:20px;margin:14px 0 4px}.verdict.ok{color:var(--ok)}.verdict.check{color:var(--check)}.verdict.danger{color:var(--danger)}
+li.danger{color:var(--danger)}li.warn{color:var(--check)}.hint{color:var(--mut)}
+pre{white-space:pre-wrap;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+footer{margin-top:48px;color:var(--mut);font-size:14px}
+a{color:inherit}
+</style>
+<script type="module" src="script.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header>
+  <h1>Gatekeeper Desk</h1>
+  <p class="lead">A guard between your inbox and your AI assistant. Paste anything you are about to act on, or let an AI agent ask this page first.</p>
+</header>
+
+<div class="cards">
+  <div class="card"><h3>Changed bank details</h3><p>Remembers where each sender normally asks you to pay. A different account from the same sender, or an account that belongs to another company, is a red alert.</p></div>
+  <div class="card"><h3>Attacks on AI agents</h3><p>Hidden or overriding instructions, forged system roles and tool calls, data-stealing image links, invisible characters, encoded payloads.</p></div>
+  <div class="card"><h3>Rules decide, not a model</h3><p>The verdict comes from deterministic rules in your browser. An AI can explain it but cannot make it milder.</p></div>
+</div>
+
+<section aria-labelledby="check-h">
+  <h2 id="check-h">Check a message</h2>
+  <textarea id="text" aria-label="Text to check" placeholder="Paste an email, an invoice, a web page or another agent's answer…"></textarea>
+  <div class="row"><button id="scan" type="button">Check</button></div>
+  <div id="result" aria-live="polite"></div>
+</section>
+
+<section aria-labelledby="ledger-h">
+  <h2 id="ledger-h">Your ledger</h2>
+  <p class="hint">Verified senders and masked accounts. Stored only in this browser (localStorage on this site). Anyone who can run scripts on this origin could read it, so this page loads no third-party scripts.</p>
+  <pre id="ledger" aria-live="polite"></pre>
+  <p id="chain" class="hint"></p>
+  <div class="row"><button id="forget" class="ghost" type="button">Delete my ledger</button></div>
+</section>
+
+<section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+  <h2 id="assistant-heading">Ask Gatekeeper Desk</h2>
+  <p>Ask the assistant to check a message, to check a payment before you make it, or to save an account you verified by phone.</p>
+  <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens. The verdict itself always comes from the rules, not from the model.</p>
+  <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+  <div id="agent-app">
+    <div data-ns-slot="header"></div>
+    <div class="assistant-panels">
+      <div data-ns-slot="chat"></div>
+      <div data-ns-slot="agents"></div>
+    </div>
+    <div data-ns-slot="settings"></div>
+  </div>
+</section>
+
+<footer>
+  <p>Open source (MIT): <a href="https://github.com/rudimentall1/gatekeeper">github.com/rudimentall1/gatekeeper</a>. Browser runtime by Cognizant AI Labs (Apache-2.0), unmodified. Rules can be bypassed; confirm new bank details by phone. Built with AI assistance (Claude).</p>
+</footer>
+</body>
+</html>
