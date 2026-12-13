@@ -6,7 +6,7 @@ You do not need a store account. Install it from the zip in two minutes.
 
 ## Chrome, Edge, Brave, Opera
 
-1. Download `gatekeeper-extension-<version>.zip` from the project's GitHub Releases page.
+1. Download `gatekeeper-chrome-<version>.zip (Firefox: gatekeeper-firefox-<version>.zip)` from the project's GitHub Releases page.
 2. **Unzip it** into a folder you will not delete, for example `Documents\Gatekeeper`. The browser reads the folder, not the zip.
 3. Open `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`).
 4. Turn on **Developer mode** (top right in Chrome and Brave, bottom left in Edge).

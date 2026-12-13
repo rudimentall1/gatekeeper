@@ -22,6 +22,7 @@ class PackageTests(unittest.TestCase):
             with zipfile.ZipFile(out) as z:
                 names = set(z.namelist())
                 m = json.loads(z.read("manifest.json"))
+                self.assertNotIn("scripts", m["background"])
                 self.assertEqual(m["manifest_version"], 3)
                 self.assertNotIn("INSTALL.md", names)
                 self.assertFalse([n for n in names if n.startswith(("tests", "tools", ".")) or n.endswith(".map")])
@@ -37,6 +38,13 @@ class PackageTests(unittest.TestCase):
                         for rel in re.findall(r'(?:from|import)\s*\(?\s*"(\.{1,2}/[^"]+)"', z.read(n).decode("utf-8")):
                             target = os.path.normpath(os.path.join(os.path.dirname(n), rel)).replace("\\", "/")
                             self.assertIn(target, names, f"{n} imports {rel}")
+
+    def test_browser_specific_background_keys(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = json.loads(zipfile.ZipFile(build_extension.build(Path(d))).read("manifest.json"))
+            f = json.loads(zipfile.ZipFile(build_extension.build(Path(d), firefox=True)).read("manifest.json"))
+        self.assertEqual(set(c["background"]), {"service_worker", "type"})  # Chrome rejects background.scripts
+        self.assertEqual(set(f["background"]), {"scripts", "type"})  # Firefox has no service workers
 
     def test_no_secrets_or_network_calls_except_ai(self):
         for p in (ROOT / "extension").rglob("*.js"):

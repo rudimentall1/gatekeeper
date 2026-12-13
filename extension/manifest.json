@@ -3,17 +3,60 @@
   "name": "Gatekeeper",
   "version": "0.2.0",
   "description": "Stops payment-redirect fraud and prompt injection before you or your AI assistant act on a message. Works offline; nothing leaves your device.",
-  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "action": { "default_title": "Gatekeeper", "default_popup": "ui/popup.html" },
-  "options_ui": { "page": "ui/options.html", "open_in_tab": true },
-  "background": { "service_worker": "background.js", "scripts": ["background.js"], "type": "module" },
-  "permissions": ["contextMenus", "storage"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Gatekeeper",
+    "default_popup": "ui/popup.html"
+  },
+  "options_ui": {
+    "page": "ui/options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "contextMenus",
+    "storage"
+  ],
   "content_scripts": [
-    { "matches": ["https://mail.google.com/*"], "js": ["content/gmail.js"], "run_at": "document_idle" }
+    {
+      "matches": [
+        "https://mail.google.com/*"
+      ],
+      "js": [
+        "content/gmail.js"
+      ],
+      "run_at": "document_idle"
+    }
   ],
   "web_accessible_resources": [
-    { "resources": ["engine/*.js", "ui/i18n.js", "ui/store.js"], "matches": ["https://mail.google.com/*"] }
+    {
+      "resources": [
+        "engine/*.js",
+        "ui/i18n.js",
+        "ui/store.js"
+      ],
+      "matches": [
+        "https://mail.google.com/*"
+      ]
+    }
   ],
-  "browser_specific_settings": { "gecko": { "id": "gatekeeper@rudimentall1.github.io", "strict_min_version": "121.0",
-    "data_collection_permissions": { "required": ["none"] } } }
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "gatekeeper@rudimentall1.github.io",
+      "strict_min_version": "121.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
 }
