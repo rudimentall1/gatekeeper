@@ -54,18 +54,27 @@ async function drawLedger() {
     const d = document.createElement("div"); d.className = "dom";
     d.textContent = row.domain;
     const small = document.createElement("small");
-    small.textContent = row.methods.map((m) => m.mask).join(", ") || "no payment details";
+    small.textContent = row.methods.map((m) => m.mask + (m.trusted ? "" : " (not trusted)")).join(", ") || "no payment details";
     const del = document.createElement("button"); del.type = "button"; del.textContent = "Forget";
     del.addEventListener("click", async () => { LG.forget(ledger, row.domain, nowIso()); await saveLedger(ledger); drawLedger(); });
     d.append(small);
+    // Each imported account is trusted one by one, by typing the last 4 characters of the account you verified yourself.
+    for (const m of row.methods.filter((x) => !x.trusted)) {
+      const bt = document.createElement("button"); bt.type = "button"; bt.textContent = "Trust " + m.mask;
+      bt.addEventListener("click", async () => {
+        const tail = m.mask.replace(/\s/g, "").slice(-4);
+        if ((prompt("Compare with the account you verified by phone or on the company's own site. Type its last 4 characters to trust " + m.mask) || "").trim().toLowerCase() !== tail.toLowerCase()) return;
+        const rec = ledger.methods[row.domain][m.key];
+        if (rec) { rec.trusted = true; LG.audit(ledger, "confirm_imported_method", row.domain, nowIso(), 1); await saveLedger(ledger); drawLedger(); }
+      });
+      d.append(bt);
+    }
     if (!row.trusted) {
       const re = document.createElement("button"); re.type = "button"; re.textContent = "Re-confirm";
       re.addEventListener("click", async () => {
         if ((prompt("Imported, not trusted yet. Type the domain to trust it again: " + row.domain) || "").trim().toLowerCase() !== row.domain) return;
         const now = nowIso();
-        const accounts = Object.entries(ledger.methods[row.domain] || {}).map(([key, v]) => ({ kind: v.kind, key, mask: v.mask }));
-        LG.confirmSender(ledger, { domain: row.domain, name: "", email: "", now });
-        if (accounts.length) LG.confirmMethods(ledger, { domain: row.domain, methods: accounts, now });
+        LG.confirmSender(ledger, { domain: row.domain, name: "", email: "", now });  // the sender only: accounts stay untrusted
         await saveLedger(ledger); drawLedger();
       });
       d.append(re);
@@ -102,13 +111,15 @@ $("page").addEventListener("click", async () => {
     if (!tab || !/^https?:/.test(tab.url || "")) { $("result").textContent = "Open a normal web page first."; return; }
     const [{ result: page }] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: collectPage });
     const ledger0 = await getLedger();
-    const CH = 20000, MAXCH = 20;
+    // Overlapping chunks, so a phrase split across a boundary is still seen whole.
+    const CH = 20000, OV = 2000, STEP = CH - OV, MAXCH = 25;
     const rank = { ok: 0, check: 1, danger: 2 };
     let r = null;
-    const chunks = Math.min(MAXCH, Math.max(1, Math.ceil(Math.max(page.text.length, page.hidden_text.length) / CH)));
+    const chunks = Math.min(MAXCH, Math.max(1, Math.ceil(Math.max(page.text.length, page.hidden_text.length) / STEP)));
     for (let i = 0; i < chunks; i++) {
+      const a = i * STEP, b = a + CH;
       const msg = { id: "page", source: "web", from: "", reply_to: "", subject: page.title,
-        auth: "", has_headers: false, text: page.text.slice(i * CH, (i + 1) * CH), hidden_text: page.hidden_text.slice(i * CH, (i + 1) * CH),
+        auth: "", has_headers: false, text: page.text.slice(a, b), hidden_text: page.hidden_text.slice(a, b),
         links: i === 0 ? page.links : [], attachments: [], date: "" };
       const part = analyze(msg, ledger0);
       if (!r) r = part;
