@@ -54,6 +54,17 @@ class ReceiptTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("replay", why)
 
+    def test_fresh_empty_marker_is_not_purged_and_legacy_file_honoured(self):
+        import json as _j, time
+        base = Path(self.tmp.name) / "m.json"
+        log = RC.NonceLog(base)
+        n = "cd" * 8
+        log.dir.mkdir(parents=True)
+        (log.dir / n).write_text("")  # just created by another verifier, contents not written yet
+        self.assertFalse(log.claim(n, 4102444800, time.time()))
+        base.write_text(_j.dumps({"ef" * 8: int(time.time()) + 100}))
+        self.assertFalse(log.claim("ef" * 8, 4102444800, time.time()))
+
     def test_concurrent_claims_only_one_wins(self):
         import threading
         log = RC.NonceLog(Path(self.tmp.name) / "race.json")

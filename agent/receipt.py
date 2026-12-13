@@ -81,12 +81,19 @@ class NonceLog:
     step: one empty file per nonce, created with O_EXCL, so two concurrent verifiers cannot both succeed."""
 
     def __init__(self, path: Path):
+        self.legacy = Path(path)  # cb844c4 kept used nonces in this JSON file; keep honouring it
         self.dir = Path(path).with_suffix(".d")
 
     def claim(self, nonce: str, expires_at: int, now: float) -> bool:
         """True if this call is the first to use ``nonce``."""
         if not re.fullmatch(r"[0-9a-f]{16}", nonce or ""):
             return False
+        try:
+            old = json.loads(self.legacy.read_text(encoding="utf-8"))
+            if isinstance(old, dict) and old.get(nonce, 0) >= now:
+                return False
+        except (OSError, ValueError):
+            pass
         self.dir.mkdir(parents=True, exist_ok=True)
         self._purge(now)
         try:
@@ -98,11 +105,13 @@ class NonceLog:
         return True
 
     def _purge(self, now: float) -> None:
+        # Age is taken from the file's mtime, never its contents: a marker that was just created and is still empty
+        # must not look "expired". Every receipt is dead after TTL_SECONDS anyway, so older markers are safe to drop.
         for f in self.dir.iterdir():
             try:
-                if int(f.read_text() or 0) < now:
+                if f.stat().st_mtime < now - TTL_SECONDS - 60:
                     f.unlink()
-            except (OSError, ValueError):
+            except OSError:
                 pass
 
 
