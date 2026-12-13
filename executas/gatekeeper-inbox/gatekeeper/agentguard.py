@@ -344,13 +344,13 @@ def check_action(action: dict, ledger: Optional[dict] = None, source_text: str =
         else:
             trusted = LG.trusted_methods(ledger, dom)
             keys = {m["key"] for m in methods}
-            if trusted and len(keys) == 1 and keys <= set(trusted):
-                pass  # exactly the one destination the user verified
-            elif len(keys) > 1:
-                add("several_destinations", "check", payee=dom)
-            elif trusted and methods:
+            if trusted and methods and not keys <= set(trusted):
                 add("payment_details_mismatch", "danger", payee=dom,
                     old=[v["mask"] for v in trusted.values()][:3], new=[m["mask"] for m in methods][:3])
+            elif len(keys) > 1:
+                add("several_destinations", "check", payee=dom)
+            elif trusted and len(keys) == 1:
+                pass  # exactly the one destination the user verified
             elif methods:
                 add("payment_details_unverified", "check", payee=dom)
         for m in methods:

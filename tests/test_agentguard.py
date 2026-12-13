@@ -168,6 +168,19 @@ class ActionTests(unittest.TestCase):
     def test_two_destinations_one_trusted_not_ok(self):
         r = AG.check_action({"type": "pay", "domain": "utilityco.com", "destination": IBAN_A + " or " + IBAN_B}, ledger_with())
         self.assertFalse(r["allow"])
+        self.assertEqual(r["verdict"], "danger")
+
+    def test_two_trusted_destinations_need_a_choice(self):
+        led = ledger_with()
+        LG.confirm_methods(led, domain="utilityco.com", methods=P.find_methods(IBAN_B), now=NOW)
+        r = AG.check_action({"type": "pay", "domain": "utilityco.com", "destination": IBAN_A + " or " + IBAN_B}, led)
+        self.assertEqual(r["verdict"], "check")
+
+    def test_two_destinations_one_untrusted_is_danger(self):
+        # a trusted payee with a mixed list where one account was never verified is a mismatch, not a soft "check"
+        led = ledger_with()
+        r = AG.check_action({"type": "pay", "domain": "utilityco.com", "destination": IBAN_B + " " + IBAN_A}, led)
+        self.assertEqual(r["verdict"], "danger")
 
     def test_unknown_action_not_allowed(self):
         self.assertFalse(AG.check_action({"type": "launch"}, ledger_with())["allow"])
