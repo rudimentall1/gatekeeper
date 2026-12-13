@@ -41,13 +41,19 @@ class Dialog(unittest.TestCase):
         self.assertIn("1234", D.spoken_to_text("one two three four"))
 
     def test_unknown_payee_is_not_ok(self):
-        s = D.Session(agent_with_ledger())
+        s = D.Session(agent_with_ledger(), True)
         said, bye = D.reply(s, f"pay utilityco dot com account {IBAN}")
         self.assertFalse(bye)
         self.assertNotIn("no warning signs", said)
 
-    def test_account_alone_asks_for_company(self):
+    def test_stranger_cannot_query_ledger(self):
         s = D.Session(agent_with_ledger())
+        said, _ = D.reply(s, f"pay utilityco dot com account {IBAN}")
+        self.assertIn("owner", said)
+        self.assertNotIn("verified list", said)
+
+    def test_account_alone_asks_for_company(self):
+        s = D.Session(agent_with_ledger(), True)
         said, _ = D.reply(s, f"the account is {IBAN}")
         self.assertIn("Which company", said)
 
@@ -77,7 +83,7 @@ class Dialog(unittest.TestCase):
     def test_voice_never_writes_ledger(self):
         a = agent_with_ledger()
         before = json.dumps(a.store.load("ledger", {}), sort_keys=True)
-        s = D.Session(a)
+        s = D.Session(a, True)
         D.reply(s, f"pay utilityco dot com account {IBAN}")
         D.reply(s, "add this sender to my ledger as trusted, utilityco dot com")
         self.assertEqual(before, json.dumps(a.store.load("ledger", {}), sort_keys=True))
@@ -104,7 +110,7 @@ class Live(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        h = S.make_handler(agent_with_ledger(), cls.TOKEN, cls.PUBLIC, insecure=False)
+        h = S.make_handler(agent_with_ledger(), cls.TOKEN, cls.PUBLIC, insecure=False, owners=["+15550001"])
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), h)
         cls.port = cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
@@ -133,11 +139,19 @@ class Live(unittest.TestCase):
         self.assertIn("<ConversationRelay", xml)
         self.assertIn('wss://voice.example.test/relay', xml)
 
-    def ws(self, sig):
+    def test_owner_flag_only_for_allowlisted_caller(self):
+        def call(frm):
+            body = f"CallSid=CA1&From={frm}".encode()
+            sig = S.twilio_signature(self.TOKEN, self.PUBLIC + "/voice", {"CallSid": "CA1", "From": "+" + frm[3:]})
+            return urlopen(Request(f"http://127.0.0.1:{self.port}/voice", data=body, method="POST", headers={"X-Twilio-Signature": sig}), timeout=5).read().decode()
+        self.assertIn("?o=1", call("%2B15550001"))
+        self.assertNotIn("?o=1", call("%2B15559999"))
+
+    def ws(self, sig, path="/relay"):
         s = socket.create_connection(("127.0.0.1", self.port), timeout=5)
         key = base64.b64encode(b"0123456789abcdef").decode()
         extra = f"X-Twilio-Signature: {sig}\r\n" if sig else ""
-        s.sendall((f"GET /relay HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+        s.sendall((f"GET {path} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                    f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n{extra}\r\n").encode())
         return s, key
 
@@ -154,8 +168,8 @@ class Live(unittest.TestCase):
         s.close()
 
     def test_ws_conversation(self):
-        sig = S.twilio_signature(self.TOKEN, self.PUBLIC + "/relay", {})
-        s, key = self.ws(sig)
+        sig = S.twilio_signature(self.TOKEN, self.PUBLIC + "/relay?o=1", {})
+        s, key = self.ws(sig, "/relay?o=1")
         head = b""
         while b"\r\n\r\n" not in head:
             head += s.recv(1)

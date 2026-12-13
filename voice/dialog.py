@@ -121,8 +121,10 @@ def find_amount(text: str):
 class Session:
     """State of one call. Kept in memory only and dropped when the call ends."""
 
-    def __init__(self, agent: Agent):
+    def __init__(self, agent: Agent, authorized: bool = False):
+        # authorized = the caller's number is on the owner's allowlist; only then is the ledger consulted
         self.agent = agent
+        self.authorized = authorized
         self.turns = 0
         self.domain = ""
         self.methods = []
@@ -205,6 +207,10 @@ def reply(session: Session, utterance: str) -> tuple[str, bool]:
                 session.amount = v
             elif k == "currency" and not session.currency:
                 session.currency = v
+    if paying and not session.authorized:
+        session.reset_payment()
+        return ("Payment checks against your own records are only available from the owner's phone number. "
+                "You can still read me a message and I will check it for scam signs."), False
     if paying:
         if not session.methods:
             return "Please read me the account number.", False

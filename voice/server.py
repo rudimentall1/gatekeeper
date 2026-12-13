@@ -120,10 +120,10 @@ class Gate:
             self.n -= 1
 
 
-def serve_relay(sock, agent: Agent):
+def serve_relay(sock, agent: Agent, authorized: bool = False):
     """Run one call. Returns when the socket closes or the dialog hangs up."""
     sock.settimeout(IDLE_SECONDS)
-    session = D.Session(agent)
+    session = D.Session(agent, authorized)
     while True:
         try:
             op, data = read_frame(sock)
@@ -153,8 +153,15 @@ def serve_relay(sock, agent: Agent):
                 return
 
 
-def make_handler(agent: Agent, token: str, public_url: str, insecure: bool):
+def norm_number(n: str) -> str:
+    return "+" + "".join(c for c in n if c.isdigit()) if n else ""
+
+
+def make_handler(agent: Agent, token: str, public_url: str, insecure: bool, owners=()):
     gate = Gate()
+    owners = {norm_number(x) for x in owners if x}
+    # callers who are not the owner get a ledger-free agent: they can scan text but cannot probe private records
+    blank = Agent(Store(__import__("tempfile").mkdtemp(prefix="gk-voice-blank-")))
     base = urlsplit(public_url)
     ws_url = ("wss://" if base.scheme == "https" else "ws://") + base.netloc + "/relay"
 
@@ -188,7 +195,9 @@ def make_handler(agent: Agent, token: str, public_url: str, insecure: bool):
             params = dict(parse_qsl(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True))
             if not self._authed(params):
                 return self._deny()
-            body = twiml(ws_url).encode()
+            # Twilio signs the exact URL we hand it, so "?o=1" cannot be forged by a caller
+            owner = norm_number(params.get("From", "")) in owners and bool(owners)
+            body = twiml(ws_url + ("?o=1" if owner else "")).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/xml")
             self.send_header("Content-Length", str(len(body)))
@@ -212,7 +221,8 @@ def make_handler(agent: Agent, token: str, public_url: str, insecure: bool):
                 self.send_header("Sec-WebSocket-Accept", accept_key(key))
                 self.end_headers()
                 self.wfile.flush()
-                serve_relay(self.connection, agent)
+                owner = dict(parse_qsl(urlsplit(self.path).query)).get("o") == "1" and not insecure
+                serve_relay(self.connection, agent if (owner or insecure) else blank, owner or insecure)
             finally:
                 gate.leave()
             self.close_connection = True
@@ -226,7 +236,9 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--public-url", default=os.environ.get("PUBLIC_URL", ""), help="https://your.domain (what Twilio calls)")
     ap.add_argument("--insecure-dev", action="store_true", help="skip signature checks (local tests only)")
+    ap.add_argument("--owner", action="append", default=[], help="owner phone number (E.164); repeatable, or VOICE_OWNER_NUMBERS=a,b")
     a = ap.parse_args(argv)
+    owners = a.owner + [x for x in os.environ.get("VOICE_OWNER_NUMBERS", "").split(",") if x.strip()]
     token = os.environ.get("TWILIO_AUTH_TOKEN", "")
     if not a.insecure_dev and (not token or not a.public_url):
         print("Set TWILIO_AUTH_TOKEN and PUBLIC_URL (or use --insecure-dev for local tests).", file=sys.stderr)
@@ -235,8 +247,8 @@ def main(argv=None):
     cfg = load_config(store)
     llm = LLM(cfg) if cfg.configured() else None
     agent = Agent(store, llm)
-    srv = ThreadingHTTPServer((a.host, a.port), make_handler(agent, token, a.public_url or f"http://{a.host}:{a.port}", a.insecure_dev))
-    print(f"Gatekeeper hotline on {a.host}:{a.port} (AI: {'on' if llm else 'off, rules only'})")
+    srv = ThreadingHTTPServer((a.host, a.port), make_handler(agent, token, a.public_url or f"http://{a.host}:{a.port}", a.insecure_dev, owners))
+    print(f"Gatekeeper hotline on {a.host}:{a.port} (owner numbers: {len(owners)}; AI: {'on' if llm else 'off, rules only'})")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
