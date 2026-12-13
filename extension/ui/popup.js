@@ -62,8 +62,11 @@ async function drawLedger() {
     for (const m of row.methods.filter((x) => !x.trusted)) {
       const bt = document.createElement("button"); bt.type = "button"; bt.textContent = "Trust " + m.mask;
       bt.addEventListener("click", async () => {
-        const tail = m.mask.replace(/\s/g, "").slice(-4);
-        if ((prompt("Compare with the account you verified by phone or on the company's own site. Type its last 4 characters to trust " + m.mask) || "").trim().toLowerCase() !== tail.toLowerCase()) return;
+        // The mask in an imported file can lie, and the key is a hash. So the only real proof is the account itself:
+        // you type the whole account you verified, and it must hash to this record's key.
+        const typed = (prompt("Type the FULL account you verified by phone or on the company's own site (not copied from the email) to trust " + m.mask) || "").trim();
+        const found = typed ? P.findMethods(typed) : [];
+        if (found.length !== 1 || found[0].key !== m.key) { $("chain").textContent = "That account does not match this record. Nothing was trusted."; return; }
         const rec = ledger.methods[row.domain][m.key];
         if (rec) { rec.trusted = true; LG.audit(ledger, "confirm_imported_method", row.domain, nowIso(), 1); await saveLedger(ledger); drawLedger(); }
       });
