@@ -89,6 +89,13 @@ class Dialog(unittest.TestCase):
         self.assertEqual(before, json.dumps(a.store.load("ledger", {}), sort_keys=True))
 
 
+class Numbers(unittest.TestCase):
+    def test_strict_e164(self):
+        self.assertEqual(S.norm_number("+15550001"), "+15550001")
+        for bad in ["sip:+15550001@x", "client:+15550001", "15550001", "+1 555 0001", "+15550001;x", "", None]:
+            self.assertEqual(S.norm_number(bad), "")
+
+
 class Signature(unittest.TestCase):
     def test_matches_independent_computation(self):
         # the documented scheme: HMAC-SHA1(token, url + sorted key+value pairs), base64. NOT checked against a real Twilio request.

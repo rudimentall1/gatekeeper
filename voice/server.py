@@ -179,13 +179,18 @@ def serve_relay(sock, agent: Agent, authorized: bool = False):
                 return
 
 
+import re as _re
+
+
 def norm_number(n: str) -> str:
-    return "+" + "".join(c for c in n if c.isdigit()) if n else ""
+    """Strict E.164 only ('+15551234567'). sip:/client:/anything else is not a phone number and never matches."""
+    n = (n or "").strip()
+    return n if _re.fullmatch(r"\+[1-9]\d{6,14}", n) else ""
 
 
 def make_handler(agent: Agent, token: str, public_url: str, insecure: bool, owners=()):
     gate = Gate()
-    owners = {norm_number(x) for x in owners if x}
+    owners = {norm_number(x) for x in owners} - {""}
     # callers who are not the owner get a ledger-free agent: they can scan text but cannot probe private records
     blank = Agent(Store(__import__("tempfile").mkdtemp(prefix="gk-voice-blank-")))
     base = urlsplit(public_url)
@@ -225,7 +230,8 @@ def make_handler(agent: Agent, token: str, public_url: str, insecure: bool, owne
             if not self._authed(params):
                 return self._deny()
             # Twilio signs the exact URL we hand it, so "?o=1" cannot be forged by a caller
-            owner = norm_number(params.get("From", "")) in owners and bool(owners)
+            caller = norm_number(params.get("From", ""))
+            owner = bool(caller) and caller in owners
             nonce = issue_nonce()
             body = twiml(ws_url + "?c=" + nonce + ("&o=1" if owner else "")).encode()
             self.send_response(200)

@@ -27,6 +27,10 @@ Twilio side: buy a voice number, set "A call comes in" to `POST https://your.dom
 HTTPS/WSS address, so put a reverse proxy with a TLS certificate (Caddy, nginx) in front of port 8787, with
 WebSocket upgrade enabled.
 
+Owner numbers: `--owner +15551234567` or `VOICE_OWNER_NUMBERS=+1555...,+1666...` (strict E.164). Only those callers get
+checks against your records; everyone else gets a text scan with an empty ledger. Caller ID can be spoofed, so a PIN as a
+second factor is a sensible next step (not built).
+
 ## Not verified
 
 - A real call. Tests use a fake WebSocket client and a self-computed signature, not Twilio traffic.
