@@ -244,22 +244,31 @@ class MailScan(Base):
 
     def test_learn_only_clean_authenticated_then_detects_changed_iban(self):
         a = Agent(self.store, None)
-        first = a.scan(self.write("only.eml", eml("Northwind Utilities <billing@northwindutilities.com>", "Invoice 1042", BILL), "m1"), learn=True)
+        first = a.scan(self.write("only.eml", eml("Northwind Utilities <billing@northwindutilities.com>", "Invoice 1042", BILL), "m1"), learn=True, confirm=lambda d, m: True)
         self.assertEqual(first["learned"], 1, first["results"][0]["findings"])
         led = a.ledger()
         self.assertIn("northwindutilities.com", led["senders"])
         self.assertTrue(led["methods"]["northwindutilities.com"])
         self.assertNotIn(IBAN_A, json.dumps(led))  # only hash + mask are stored
         a2 = Agent(self.store, None)
-        res = a2.scan(self.write("changed.eml", eml("Northwind Utilities <billing@northwindutilities.com>", "Invoice 1043", BILL_CHANGED), "m2"), learn=True)
+        res = a2.scan(self.write("changed.eml", eml("Northwind Utilities <billing@northwindutilities.com>", "Invoice 1043", BILL_CHANGED), "m2"), learn=True, confirm=lambda d, m: True)
         r = [x for x in res["results"] if x["subject"] == "Invoice 1043"][0]
         self.assertEqual(r["verdict"], "danger")
         self.assertIn("payment_details_changed", r["hard"])
         self.assertEqual(res["learned"], 0)  # a suspicious mail teaches nothing
 
+    def test_learn_without_human_confirmation_learns_nothing(self):
+        a = Agent(self.store, None)
+        res = a.scan(self.write("only.eml", eml("Northwind Utilities <billing@northwindutilities.com>", "Invoice 1042", BILL), "m1"), learn=True)
+        self.assertEqual(res["learned"], 0)
+        res = a.scan(self.write("only2.eml", eml("Northwind Utilities <billing@northwindutilities.com>", "Invoice 1042", BILL), "m2"),
+                     learn=True, confirm=lambda d, m: False)
+        self.assertEqual(res["learned"], 0)
+        self.assertEqual(a.ledger()["senders"], {})
+
     def test_unauthenticated_mail_is_not_learned(self):
         d = self.write("a.eml", eml("Northwind <billing@northwindutilities.com>", "Invoice 1042", BILL, auth=""))
-        res = Agent(self.store, None).scan(d, learn=True)
+        res = Agent(self.store, None).scan(d, learn=True, confirm=lambda d, m: True)
         self.assertEqual(res["learned"], 0)
 
     def test_bad_inputs_do_not_crash(self):

@@ -114,7 +114,9 @@ class Agent:
         return AG.sanitize(text)
 
     # ------------------------------------------------------------------- scan
-    def scan(self, path, learn: bool = False, ai: bool = False, lang: str = "English") -> dict:
+    def scan(self, path, learn: bool = False, ai: bool = False, lang: str = "English", confirm=None) -> dict:
+        """``confirm(domain, masks)`` must return True for every sender learned from a local file. A file can carry a
+        forged Authentication-Results header, so without a human-approved callback nothing is learned."""
         ledger = self.ledger()
         results, errors, learned = [], [], 0
         for mid, item in MB.iter_messages(path):
@@ -125,9 +127,10 @@ class Agent:
             r["learn"] = False
             if ai and r["verdict"] != "danger":
                 self.second_reading(r, f"{item['subject']}\n{item['text']}", lang)
-            if learn and self._learnable(r):
-                # clean, authenticated, and the AI reader (if used) agrees; learn into the in-memory ledger so
-                # later messages in this same scan see it
+            if learn and confirm and self._learnable(r, ai) and confirm(
+                    r["from"]["domain"], [m["mask"] for m in r["facts"]["methods"]]):
+                # clean, authenticated, the AI reader (if used) agreed and a human approved; learn into the
+                # in-memory ledger so later messages in this same scan see it
                 LG.learn(ledger, domain=r["from"]["domain"], email=r["from"]["email"], name=r["from"]["name"],
                          now=_now().isoformat(timespec="seconds"), facts=r["facts"], trust=True)
                 learned += 1
@@ -145,8 +148,10 @@ class Agent:
                 "ai": "used" if (ai and self.llm) else ("not configured" if ai else "off")}
 
     @staticmethod
-    def _learnable(r: dict) -> bool:
+    def _learnable(r: dict, ai_requested: bool = False) -> bool:
         ai = r.get("ai") or {}
+        if ai_requested and not ai.get("used"):
+            return False  # the AI reader was asked for but failed: not "agreed"
         return bool(r["verdict"] == "ok" and r["authenticated"] and r["from"]["domain"]
                     and (r["facts"]["methods"] or r["kind"] == "bill") and not ai.get("suspicion", 0) >= 1)
 

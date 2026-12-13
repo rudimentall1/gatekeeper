@@ -52,8 +52,8 @@ class HttpApi(unittest.TestCase):
     def test_cors_only_for_known_origins(self):
         with self.post({"text": PHISH}, "https://evil.example") as r:
             self.assertIsNone(r.headers.get("Access-Control-Allow-Origin"))
-        with self.post({"text": PHISH}, "chrome-extension://abc") as r:
-            self.assertEqual(r.headers.get("Access-Control-Allow-Origin"), "chrome-extension://abc")
+        with self.post({"text": PHISH}, "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") as r:
+            self.assertEqual(r.headers.get("Access-Control-Allow-Origin"), "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
 
     def test_bad_input(self):
         with self.assertRaises(urllib.error.HTTPError) as c:

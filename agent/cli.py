@@ -153,7 +153,10 @@ def _run(agent: Agent, args) -> int:
         _out(r) if args.json else print(_render(r))
         return EXIT[r["verdict"]]
     if cmd == "scan":
-        res = agent.scan(args.path, learn=args.learn, ai=args.ai, lang=args.lang)
+        confirm = (lambda dom, masks: _confirm(
+            f"Trust {dom}" + (f" and payment details {', '.join(masks)}" if masks else "") +
+            " learned from a local file? (headers in a file can be forged)", args.yes)) if args.learn else None
+        res = agent.scan(args.path, learn=args.learn, ai=args.ai, lang=args.lang, confirm=confirm)
         if args.json:
             _out(res)
         else:
