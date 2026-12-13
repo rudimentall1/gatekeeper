@@ -11,6 +11,7 @@ cannot use it to read anything: it holds no data, it only analyses the text it i
 from __future__ import annotations
 
 import json
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,7 +19,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common import MAX_CHARS, check  # noqa: E402
 
-ALLOWED_ORIGIN_PREFIXES = ("chrome-extension://", "moz-extension://", "https://mail.google.com", "https://script.google.com")
+ALLOWED_WEB_ORIGINS = {"https://mail.google.com", "https://script.google.com"}
+_EXT_ORIGIN = re.compile(r"^(?:chrome-extension://[a-p]{32}|moz-extension://[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$")
+
+
+def origin_ok(origin: str) -> bool:
+    """Exact match only: a prefix check would accept https://mail.google.com.evil.test."""
+    return origin in ALLOWED_WEB_ORIGINS or bool(_EXT_ORIGIN.match(origin or ""))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -30,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         origin = self.headers.get("Origin", "")
-        if origin.startswith(ALLOWED_ORIGIN_PREFIXES):
+        if origin_ok(origin):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
         self.end_headers()
@@ -39,7 +46,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         origin = self.headers.get("Origin", "")
-        if origin.startswith(ALLOWED_ORIGIN_PREFIXES):
+        if origin_ok(origin):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Methods", "POST, GET")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")

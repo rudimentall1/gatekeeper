@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,7 +13,13 @@ from .agent import Agent
 from gatekeeper import agentguard as AG
 
 MAX_CHARS = 60_000
-ALLOWED_ORIGIN_PREFIXES = ("chrome-extension://", "moz-extension://", "https://mail.google.com", "https://script.google.com")
+ALLOWED_WEB_ORIGINS = {"https://mail.google.com", "https://script.google.com"}
+_EXT_ORIGIN = re.compile(r"^(?:chrome-extension://[a-p]{32}|moz-extension://[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$")
+
+
+def origin_ok(origin: str) -> bool:
+    """Exact match only: a prefix check would accept https://mail.google.com.evil.test."""
+    return origin in ALLOWED_WEB_ORIGINS or bool(_EXT_ORIGIN.match(origin or ""))
 INJECTION_CODES = {"ai_injection", "ai_injection_hidden", "hidden_text_present"}
 
 
@@ -104,7 +111,7 @@ def make_handler(agent: Agent):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             origin = self.headers.get("Origin", "")
-            if origin.startswith(ALLOWED_ORIGIN_PREFIXES):
+            if origin_ok(origin):
                 self.send_header("Access-Control-Allow-Origin", origin)
                 self.send_header("Vary", "Origin")
             self.end_headers()
@@ -113,7 +120,7 @@ def make_handler(agent: Agent):
         def do_OPTIONS(self):
             self.send_response(204)
             origin = self.headers.get("Origin", "")
-            if origin.startswith(ALLOWED_ORIGIN_PREFIXES) and self._host_ok():
+            if origin_ok(origin) and self._host_ok():
                 self.send_header("Access-Control-Allow-Origin", origin)
                 self.send_header("Access-Control-Allow-Methods", "POST, GET")
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
@@ -133,7 +140,7 @@ def make_handler(agent: Agent):
             if not self._host_ok():
                 return self._send(403, {"error": "bad host"})
             origin = self.headers.get("Origin", "")
-            if origin and not origin.startswith(ALLOWED_ORIGIN_PREFIXES):
+            if origin and not origin_ok(origin):
                 return self._send(403, {"error": "origin not allowed"})
             if self.path not in ("/check", "/action", "/sanitize"):
                 return self._send(404, {"error": "not found"})

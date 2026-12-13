@@ -416,5 +416,15 @@ class Servers(Base):
         self.assertEqual(post("/check", {"text": ""})[0], 400)
 
 
+class OriginTests(unittest.TestCase):
+    def test_origin_exact_match(self):
+        from agent.servers import origin_ok
+        self.assertTrue(origin_ok("https://mail.google.com"))
+        self.assertTrue(origin_ok("chrome-extension://" + "a" * 32))
+        for bad in ("https://mail.google.com.evil.test", "https://mail.google.com@evil.test", "chrome-extension://evil",
+                    "chrome-extension://" + "a" * 32 + ".evil.test", "http://mail.google.com", ""):
+            self.assertFalse(origin_ok(bad), bad)
+
+
 if __name__ == "__main__":
     unittest.main()
