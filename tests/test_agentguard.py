@@ -200,6 +200,14 @@ class ActionTests(unittest.TestCase):
             r = AG.check_action({"type": "pay", "domain": "utilityco.com", "destination": IBAN_A, "amount": amt, "currency": "EUR"}, ledger_with())
             self.assertFalse(r["allow"], amt)
 
+    def test_payee_with_amount_history_needs_comparable_amount(self):
+        led = ledger_with()
+        led["amounts"]["utilityco.com"] = {"EUR": [100.0, 110.0, 105.0]}
+        base = {"type": "pay", "domain": "utilityco.com", "destination": IBAN_A}
+        self.assertTrue(AG.check_action({**base, "amount": 108, "currency": "\u20ac"}, led)["allow"])
+        for extra in ({}, {"amount": 100}, {"amount": 100, "currency": "USD"}, {"amount": 900, "currency": "EUR"}):
+            self.assertFalse(AG.check_action({**base, **extra}, led)["allow"], extra)
+
     def test_unknown_action_not_allowed(self):
         self.assertFalse(AG.check_action({"type": "launch"}, ledger_with())["allow"])
 

@@ -284,6 +284,14 @@ def _host(value: str) -> str:
     return D.registrable(m.group(1).lower().strip("."))
 
 
+_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP", "₽": "RUB", "¥": "JPY", "₴": "UAH", "₺": "TRY"}
+
+
+def _currency(value) -> str:
+    v = str(value or "").strip()
+    return _SYMBOLS.get(v, v.upper())
+
+
 def _dom(value: str) -> str:
     """Like _host but also accepts a bare domain."""
     v = (value or "").strip()
@@ -371,7 +379,9 @@ def check_action(action: dict, ledger: Optional[dict] = None, source_text: str =
             if owner:
                 add("account_belongs_to_other_sender", "check", owner=owner, mask=m["mask"])
         amt = action.get("amount")
-        cur = str(action.get("currency") or "").upper()
+        cur = _currency(action.get("currency"))
+        history = ledger["amounts"].get(dom, {}) if dom else {}
+        val = None
         if amt not in (None, ""):
             try:
                 val = float(amt)
@@ -379,10 +389,14 @@ def check_action(action: dict, ledger: Optional[dict] = None, source_text: str =
                 val = float("nan")
             if not (val > 0 and val != float("inf")):
                 add("amount_invalid", "check")
-            elif dom and cur:
-                base = LG.amount_baseline(ledger, dom, cur)
-                if base and val > max(3 * base["median"], base["median"] + 20):
-                    add("amount_unusual", "check", amount=val, usual=round(base["median"], 2), currency=cur)
+                val = None
+        if val is not None and dom and cur:
+            base = LG.amount_baseline(ledger, dom, cur)
+            if base and val > max(3 * base["median"], base["median"] + 20):
+                add("amount_unusual", "check", amount=val, usual=round(base["median"], 2), currency=cur)
+        if history and (val is None or not cur or cur not in history) and not any(r["code"] in ("amount_invalid", "amount_unusual") for r in reasons):
+            # this payee has amount history, so a payment we cannot compare against it is not "ok"
+            add("amount_not_comparable", "check", currency=cur or "")
     elif kind in ("send", "forward", "post", "share"):
         rec = str(action.get("recipient") or "")
         host = _host(rec)
