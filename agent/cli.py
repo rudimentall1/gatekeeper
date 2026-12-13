@@ -113,7 +113,8 @@ def build_parser() -> argparse.ArgumentParser:
     ac.add_argument("--sign", action="store_true", help="attach an Ed25519-signed receipt bound to this exact action")
     vr = sub.add_parser("verify-receipt", help="verify a signed receipt offline with the issuer's public key")
     vr.add_argument("receipt", help="path to receipt JSON"); vr.add_argument("--public-key", required=True)
-    vr.add_argument("--action", help="JSON of the action the receipt must be bound to")
+    vr.add_argument("--action", help="JSON of the action the receipt must be bound to (required unless --signature-only)")
+    vr.add_argument("--signature-only", action="store_true", help="only check the signature and expiry, not allow or the action")
     l = sub.add_parser("ledger", help="the personal ledger of verified senders and payment details")
     ls = l.add_subparsers(dest="lcmd", required=True)
     ls.add_parser("list")
@@ -192,7 +193,12 @@ def _run(agent: Agent, args) -> int:
         from . import receipt as RC
         rec = json.loads(Path(args.receipt).read_text(encoding="utf-8"))
         rec = rec.get("receipt", rec)
-        ok, why = RC.verify_receipt(rec, args.public_key, json.loads(args.action) if args.action else None)
+        if not args.action and not args.signature_only:
+            print("refused: pass --action (the exact action to be executed) or --signature-only", file=sys.stderr)
+            return 3
+        ok, why = RC.verify_receipt(rec, args.public_key, json.loads(args.action) if args.action else None,
+                                    require_allow=not args.signature_only,
+                                    nonce_log=None if args.signature_only else RC.NonceLog(agent.store.home / "used_receipts.json"))
         print(("VALID: " if ok else "INVALID: ") + why)
         return 0 if ok else 2
     if cmd == "ledger":

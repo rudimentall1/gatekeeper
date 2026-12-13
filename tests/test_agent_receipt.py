@@ -25,15 +25,39 @@ class ReceiptTests(unittest.TestCase):
 
     def test_sign_and_verify(self):
         r = self.agent.check_action_signed(ACTION)
-        ok, why = RC.verify_receipt(r["receipt"], r["public_key"], ACTION)
-        self.assertTrue(ok, why)
         self.assertFalse(r["receipt"]["payload"]["allow"])
-        self.assertIn("(decision was NOT allow)", why)
+        ok, why = RC.verify_receipt(r["receipt"], r["public_key"], ACTION)
+        self.assertFalse(ok)  # genuine but a denial: a gate must not treat it as permission
+        self.assertIn("NOT allow", why)
+        self.assertTrue(RC.verify_receipt(r["receipt"], r["public_key"], ACTION, require_allow=False)[0])
+
+    def test_allow_receipt_verifies(self):
+        from gatekeeper import ledger as LG
+        led = LG.new_ledger()
+        LG.confirm_sender(led, domain="utilityco.com", name="U", email="b@utilityco.com", now="2027-01-01T00:00:00Z")
+        self.agent.store.save("ledger", led)
+        act = {"type": "send", "recipient": "b@utilityco.com"}
+        r = self.agent.check_action_signed(act)
+        self.assertTrue(r["allow"])
+        self.assertTrue(RC.verify_receipt(r["receipt"], r["public_key"], act)[0])
+
+    def test_receipt_is_single_use(self):
+        from gatekeeper import ledger as LG
+        led = LG.new_ledger()
+        LG.confirm_sender(led, domain="utilityco.com", name="U", email="b@utilityco.com", now="2027-01-01T00:00:00Z")
+        self.agent.store.save("ledger", led)
+        act = {"type": "send", "recipient": "b@utilityco.com"}
+        r = self.agent.check_action_signed(act)
+        log = RC.NonceLog(Path(self.tmp.name) / "used.json")
+        self.assertTrue(RC.verify_receipt(r["receipt"], r["public_key"], act, nonce_log=log)[0])
+        ok, why = RC.verify_receipt(r["receipt"], r["public_key"], act, nonce_log=log)
+        self.assertFalse(ok)
+        self.assertIn("replay", why)
 
     def test_tampered_verdict_fails(self):
         r = self.agent.check_action_signed(ACTION)
         r["receipt"]["payload"]["allow"] = True
-        self.assertFalse(RC.verify_receipt(r["receipt"], r["public_key"])[0])
+        self.assertFalse(RC.verify_receipt(r["receipt"], r["public_key"], require_allow=False)[0])
 
     def test_other_action_and_other_key_fail(self):
         r = self.agent.check_action_signed(ACTION)

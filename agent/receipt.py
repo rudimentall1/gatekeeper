@@ -75,8 +75,38 @@ def sign_decision(key, action: dict, decision: dict, audit_head: str = "", now: 
     return {"payload": payload, "signature": base64.b64encode(key.sign(canonical(payload))).decode("ascii")}
 
 
-def verify_receipt(receipt: dict, public_key_b64_str: str, action: Optional[dict] = None, now: Optional[float] = None) -> tuple[bool, str]:
-    """(valid, reason). Never raises on a forged or malformed receipt. Pass ``action`` to also bind it to that exact action."""
+class NonceLog:
+    """Verifier-side record of receipts already honoured. A receipt is single-use: replaying it is refused until it
+    expires (after that the expiry check refuses it anyway)."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    def _load(self) -> dict:
+        try:
+            d = json.loads(self.path.read_text(encoding="utf-8"))
+            return d if isinstance(d, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def seen(self, nonce: str, now: float) -> bool:
+        return self._load().get(nonce, 0) >= now
+
+    def add(self, nonce: str, expires_at: int, now: float) -> None:
+        d = {k: v for k, v in self._load().items() if v >= now}
+        d[nonce] = expires_at
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d), encoding="utf-8")
+        os.replace(tmp, self.path)
+
+
+def verify_receipt(receipt: dict, public_key_b64_str: str, action: Optional[dict] = None, now: Optional[float] = None,
+                   require_allow: bool = True, nonce_log: Optional[NonceLog] = None) -> tuple[bool, str]:
+    """(valid, reason). Never raises on a forged or malformed receipt. Fails closed: a genuine receipt whose decision
+    was not "allow" is NOT valid unless the caller passes require_allow=False (signature-only check).
+    Pass ``action`` to bind the receipt to that exact action; gates must always pass it.
+    Pass ``nonce_log`` to make the receipt single-use (replay is refused); a gate that executes on it must."""
     _need()
     try:
         payload, sig = receipt["payload"], base64.b64decode(receipt["signature"], validate=True)
@@ -95,4 +125,13 @@ def verify_receipt(receipt: dict, public_key_b64_str: str, action: Optional[dict
         return False, "expired"
     if action is not None and payload.get("action_digest") != action_digest(action):
         return False, "receipt is for a different action"
-    return True, "valid" + ("" if payload.get("allow") else " (decision was NOT allow)")
+    if require_allow and payload.get("allow") is not True:
+        return False, "genuine receipt, but the decision was NOT allow"
+    if nonce_log is not None:
+        nonce = str(payload.get("nonce") or "")
+        if not nonce:
+            return False, "receipt has no nonce"
+        if nonce_log.seen(nonce, t):
+            return False, "replay: this receipt was already used"
+        nonce_log.add(nonce, payload["expires_at"], t)
+    return True, "valid"
