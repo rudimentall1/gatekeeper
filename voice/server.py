@@ -102,6 +102,31 @@ def frame(op: int, payload: bytes) -> bytes:
     return head + payload
 
 
+_NONCES: dict = {}
+_NLOCK = threading.Lock()
+NONCE_TTL = 120
+MAX_CALL_SECONDS = 600
+
+
+def issue_nonce() -> str:
+    """One per call, handed to Twilio inside the signed relay URL; the relay accepts each exactly once."""
+    n = base64.urlsafe_b64encode(os.urandom(12)).decode().rstrip("=")
+    now = time.time()
+    with _NLOCK:
+        for k in [k for k, t in _NONCES.items() if now - t > NONCE_TTL]:
+            del _NONCES[k]
+        if len(_NONCES) > 1000:
+            _NONCES.clear()
+        _NONCES[n] = now
+    return n
+
+
+def claim_nonce(n: str) -> bool:
+    with _NLOCK:
+        t = _NONCES.pop(n, None)
+    return t is not None and time.time() - t <= NONCE_TTL
+
+
 class Gate:
     """Counts live calls so one caller cannot exhaust the box."""
 
@@ -124,7 +149,8 @@ def serve_relay(sock, agent: Agent, authorized: bool = False):
     """Run one call. Returns when the socket closes or the dialog hangs up."""
     sock.settimeout(IDLE_SECONDS)
     session = D.Session(agent, authorized)
-    while True:
+    deadline = time.time() + MAX_CALL_SECONDS
+    while time.time() < deadline:
         try:
             op, data = read_frame(sock)
         except (ConnectionError, ValueError, OSError):
@@ -190,14 +216,18 @@ def make_handler(agent: Agent, token: str, public_url: str, insecure: bool, owne
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 return self._deny(400)
+            if n < 0:
+                return self._deny(400)
             if n > MAX_BODY:
                 return self._deny(413)
+            self.connection.settimeout(10)
             params = dict(parse_qsl(self.rfile.read(n).decode("utf-8", "replace"), keep_blank_values=True))
             if not self._authed(params):
                 return self._deny()
             # Twilio signs the exact URL we hand it, so "?o=1" cannot be forged by a caller
             owner = norm_number(params.get("From", "")) in owners and bool(owners)
-            body = twiml(ws_url + ("?o=1" if owner else "")).encode()
+            nonce = issue_nonce()
+            body = twiml(ws_url + "?c=" + nonce + ("&o=1" if owner else "")).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/xml")
             self.send_header("Content-Length", str(len(body)))
@@ -211,6 +241,8 @@ def make_handler(agent: Agent, token: str, public_url: str, insecure: bool, owne
             if self.headers.get("Upgrade", "").lower() != "websocket" or not key:
                 return self._deny(400)
             if not self._authed({}):
+                return self._deny()
+            if not claim_nonce(dict(parse_qsl(urlsplit(self.path).query)).get("c", "")) and not insecure:
                 return self._deny()
             if not gate.enter():
                 return self._deny(503)

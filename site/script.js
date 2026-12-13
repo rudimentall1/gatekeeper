@@ -121,6 +121,14 @@ export class App {
       renderResult($("result"), full, App.lang);
     });
     $("forget").addEventListener("click", () => { localStorage.removeItem(KEY); App.drawLedger(); });
+    const rb = document.getElementById("resetai");
+    if (rb) rb.addEventListener("click", () => {
+      // clear the saved AI provider/key (organiser runtime storage names) and reload
+      try { for (const k of Object.keys(localStorage)) if (/byok|otari|openrouter/i.test(k)) localStorage.removeItem(k); } catch {}
+      try { for (const k of Object.keys(sessionStorage)) if (/byok|otari|openrouter/i.test(k)) sessionStorage.removeItem(k); } catch {}
+      try { document.cookie = "nsweb_byok_profiles_v1=; Max-Age=0; path=/"; } catch {}
+      location.reload();
+    });
     App.applyLang(pageLang());
   }
 

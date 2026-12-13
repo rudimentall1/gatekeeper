@@ -5,6 +5,7 @@ export const PAGE_LANG_NAMES = { en: "English", ru: "Русский", es: "Espa�
 
 const en = {
   lead: "A guard between your inbox and your AI assistant. Paste anything you are about to act on, or let an AI agent ask this page first.",
+  resetai: "Reset AI connection (disconnect Otari, then pick another provider)",
   c1t: "Changed bank details", c1d: "Remembers where each sender normally asks you to pay. A different account from the same sender, or an account that belongs to another company, is a red alert.",
   c2t: "Attacks on AI agents", c2d: "Hidden or overriding instructions, forged system roles and tool calls, data-stealing image links, invisible characters, encoded payloads.",
   c3t: "Rules decide, not a model", c3d: "The verdict comes from deterministic rules in your browser. An AI can explain it but cannot make it milder.",
@@ -23,6 +24,7 @@ export const PAGE = {
   en,
   ru: {
     lead: "Защитник между вашей почтой и вашим ИИ-помощником. Вставьте всё, на что собираетесь реагировать, или пусть ИИ-агент сначала спросит эту страницу.",
+    resetai: "Сбросить подключение ИИ (отключить Otari и выбрать другого провайдера)",
     c1t: "Подмена реквизитов", c1d: "Запоминает, куда каждый отправитель обычно просит платить. Другой счёт от того же отправителя или счёт, который принадлежит другой компании, это красная тревога.",
     c2t: "Атаки на ИИ-агентов", c2d: "Скрытые и переопределяющие команды, поддельные системные роли и вызовы инструментов, картинки-ссылки, которые уносят данные, невидимые символы, закодированные вставки.",
     c3t: "Решают правила, а не модель", c3d: "Вердикт выносят жёсткие правила в вашем браузере. ИИ может его объяснить, но не может смягчить.",
@@ -39,6 +41,7 @@ export const PAGE = {
   },
   es: {
     lead: "Un guardián entre tu correo y tu asistente de IA. Pega lo que vayas a atender, o deja que un agente de IA consulte primero esta página.",
+    resetai: "Restablecer conexión de IA (desconectar Otari y elegir otro proveedor)",
     c1t: "Datos bancarios cambiados", c1d: "Recuerda dónde suele pedirte pagar cada remitente. Una cuenta distinta del mismo remitente, o una cuenta que pertenece a otra empresa, es una alerta roja.",
     c2t: "Ataques a agentes de IA", c2d: "Instrucciones ocultas o que anulan las tuyas, roles de sistema y llamadas a herramientas falsos, enlaces de imagen que roban datos, caracteres invisibles, cargas codificadas.",
     c3t: "Deciden las reglas, no un modelo", c3d: "El veredicto sale de reglas deterministas en tu navegador. Una IA puede explicarlo, pero no suavizarlo.",
@@ -55,6 +58,7 @@ export const PAGE = {
   },
   pt: {
     lead: "Um guardião entre o seu e-mail e o seu assistente de IA. Cole o que você vai atender, ou deixe um agente de IA consultar esta página primeiro.",
+    resetai: "Redefinir conexão de IA (desconectar Otari e escolher outro provedor)",
     c1t: "Dados bancários alterados", c1d: "Lembra onde cada remetente costuma pedir o pagamento. Uma conta diferente do mesmo remetente, ou uma conta que pertence a outra empresa, é alerta vermelho.",
     c2t: "Ataques a agentes de IA", c2d: "Instruções ocultas ou que anulam as suas, papéis de sistema e chamadas de ferramenta falsos, links de imagem que roubam dados, caracteres invisíveis, cargas codificadas.",
     c3t: "As regras decidem, não um modelo", c3d: "O veredito vem de regras determinísticas no seu navegador. Uma IA pode explicá-lo, mas não pode suavizá-lo.",
@@ -71,6 +75,7 @@ export const PAGE = {
   },
   uk: {
     lead: "Захисник між вашою поштою та вашим ШІ-помічником. Вставте все, на що збираєтеся реагувати, або нехай ШІ-агент спершу запитає цю сторінку.",
+    resetai: "Скинути підключення ШІ (відключити Otari і обрати іншого провайдера)",
     c1t: "Змінені банківські реквізити", c1d: "Запам'ятовує, куди кожен відправник зазвичай просить платити. Інший рахунок від того самого відправника або рахунок іншої компанії — червона тривога.",
     c2t: "Атаки на ШІ-агентів", c2d: "Приховані та перевизначальні команди, підроблені системні ролі й виклики інструментів, посилання-картинки, що виносять дані, невидимі символи, закодовані вставки.",
     c3t: "Вирішують правила, а не модель", c3d: "Вердикт виносять детерміновані правила у вашому браузері. ШІ може його пояснити, але не може пом'якшити.",
@@ -87,6 +92,7 @@ export const PAGE = {
   },
   tr: {
     lead: "Gelen kutunuz ile yapay zekâ asistanınız arasında bir bekçi. İşlem yapacağınız her şeyi yapıştırın ya da bir yapay zekâ ajanı önce bu sayfaya sorsun.",
+    resetai: "Yapay zekâ bağlantısını sıfırla (Otari'yi kaldır, başka sağlayıcı seç)",
     c1t: "Değişen banka bilgileri", c1d: "Her göndericinin ödemeyi normalde nereye istediğini hatırlar. Aynı göndericiden farklı bir hesap ya da başka bir şirkete ait hesap kırmızı alarmdır.",
     c2t: "Yapay zekâ ajanlarına saldırılar", c2d: "Gizli veya geçersiz kılan talimatlar, sahte sistem rolleri ve araç çağrıları, veri çalan görsel bağlantıları, görünmez karakterler, kodlanmış yükler.",
     c3t: "Kurallar karar verir, model değil", c3d: "Karar, tarayıcınızdaki deterministik kurallardan gelir. Yapay zekâ bunu açıklayabilir ama yumuşatamaz.",
@@ -103,6 +109,7 @@ export const PAGE = {
   },
   zh: {
     lead: "守在你的收件箱和 AI 助手之间。把你要处理的内容粘贴进来，或者让 AI 代理先来问这个页面。",
+    resetai: "重置 AI 连接（断开 Otari，再选择其他服务商）",
     c1t: "银行信息被改", c1d: "记住每个发件人通常让你付款的账户。同一发件人给出不同账户，或账户属于另一家公司，就是红色警报。",
     c2t: "针对 AI 代理的攻击", c2d: "隐藏或覆盖指令、伪造的系统角色和工具调用、窃取数据的图片链接、不可见字符、编码载荷。",
     c3t: "由规则决定，而不是模型", c3d: "结论来自你浏览器里的确定性规则。AI 可以解释，但不能把结论说轻。",

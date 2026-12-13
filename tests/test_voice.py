@@ -144,8 +144,8 @@ class Live(unittest.TestCase):
             body = f"CallSid=CA1&From={frm}".encode()
             sig = S.twilio_signature(self.TOKEN, self.PUBLIC + "/voice", {"CallSid": "CA1", "From": "+" + frm[3:]})
             return urlopen(Request(f"http://127.0.0.1:{self.port}/voice", data=body, method="POST", headers={"X-Twilio-Signature": sig}), timeout=5).read().decode()
-        self.assertIn("?o=1", call("%2B15550001"))
-        self.assertNotIn("?o=1", call("%2B15559999"))
+        self.assertIn("&amp;o=1", call("%2B15550001"))
+        self.assertNotIn("o=1", call("%2B15559999"))
 
     def ws(self, sig, path="/relay"):
         s = socket.create_connection(("127.0.0.1", self.port), timeout=5)
@@ -168,8 +168,10 @@ class Live(unittest.TestCase):
         s.close()
 
     def test_ws_conversation(self):
-        sig = S.twilio_signature(self.TOKEN, self.PUBLIC + "/relay?o=1", {})
-        s, key = self.ws(sig, "/relay?o=1")
+        n = S.issue_nonce()
+        path = f"/relay?c={n}&o=1"
+        sig = S.twilio_signature(self.TOKEN, self.PUBLIC + path, {})
+        s, key = self.ws(sig, path)
         head = b""
         while b"\r\n\r\n" not in head:
             head += s.recv(1)
@@ -181,6 +183,16 @@ class Live(unittest.TestCase):
         out = json.loads(payload)
         self.assertEqual(out["type"], "text")
         self.assertNotIn("no warning signs", out["token"])
+        s.close()
+        # the same signed URL cannot be used a second time
+        s2, _ = self.ws(sig, path)
+        self.assertIn(b" 403 ", s2.recv(200))
+        s2.close()
+
+    def test_negative_content_length_rejected(self):
+        s = socket.create_connection(("127.0.0.1", self.port), timeout=5)
+        s.sendall(b"POST /voice HTTP/1.1\r\nHost: x\r\nContent-Length: -1\r\n\r\n")
+        self.assertIn(b" 400 ", s.recv(200))
         s.close()
 
     @staticmethod
