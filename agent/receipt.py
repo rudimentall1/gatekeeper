@@ -12,6 +12,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -76,29 +77,33 @@ def sign_decision(key, action: dict, decision: dict, audit_head: str = "", now: 
 
 
 class NonceLog:
-    """Verifier-side record of receipts already honoured. A receipt is single-use: replaying it is refused until it
-    expires (after that the expiry check refuses it anyway)."""
+    """Verifier-side record of receipts already honoured. A receipt is single-use. Check-and-insert is one atomic
+    step: one empty file per nonce, created with O_EXCL, so two concurrent verifiers cannot both succeed."""
 
     def __init__(self, path: Path):
-        self.path = Path(path)
+        self.dir = Path(path).with_suffix(".d")
 
-    def _load(self) -> dict:
+    def claim(self, nonce: str, expires_at: int, now: float) -> bool:
+        """True if this call is the first to use ``nonce``."""
+        if not re.fullmatch(r"[0-9a-f]{16}", nonce or ""):
+            return False
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self._purge(now)
         try:
-            d = json.loads(self.path.read_text(encoding="utf-8"))
-            return d if isinstance(d, dict) else {}
-        except (OSError, ValueError):
-            return {}
+            fd = os.open(str(self.dir / nonce), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            return False
+        with os.fdopen(fd, "w") as f:
+            f.write(str(int(expires_at)))
+        return True
 
-    def seen(self, nonce: str, now: float) -> bool:
-        return self._load().get(nonce, 0) >= now
-
-    def add(self, nonce: str, expires_at: int, now: float) -> None:
-        d = {k: v for k, v in self._load().items() if v >= now}
-        d[nonce] = expires_at
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(d), encoding="utf-8")
-        os.replace(tmp, self.path)
+    def _purge(self, now: float) -> None:
+        for f in self.dir.iterdir():
+            try:
+                if int(f.read_text() or 0) < now:
+                    f.unlink()
+            except (OSError, ValueError):
+                pass
 
 
 def verify_receipt(receipt: dict, public_key_b64_str: str, action: Optional[dict] = None, now: Optional[float] = None,
@@ -128,10 +133,6 @@ def verify_receipt(receipt: dict, public_key_b64_str: str, action: Optional[dict
     if require_allow and payload.get("allow") is not True:
         return False, "genuine receipt, but the decision was NOT allow"
     if nonce_log is not None:
-        nonce = str(payload.get("nonce") or "")
-        if not nonce:
-            return False, "receipt has no nonce"
-        if nonce_log.seen(nonce, t):
-            return False, "replay: this receipt was already used"
-        nonce_log.add(nonce, payload["expires_at"], t)
+        if not nonce_log.claim(str(payload.get("nonce") or ""), payload["expires_at"], t):
+            return False, "replay or invalid nonce: this receipt was already used"
     return True, "valid"

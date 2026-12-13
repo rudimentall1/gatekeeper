@@ -54,6 +54,17 @@ class ReceiptTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("replay", why)
 
+    def test_concurrent_claims_only_one_wins(self):
+        import threading
+        log = RC.NonceLog(Path(self.tmp.name) / "race.json")
+        wins = []
+        def go():
+            wins.append(log.claim("ab" * 8, 4102444800, 1.0))
+        ts = [threading.Thread(target=go) for _ in range(16)]
+        [t.start() for t in ts]; [t.join() for t in ts]
+        self.assertEqual(sum(wins), 1)
+        self.assertFalse(log.claim("../../x", 4102444800, 1.0))
+
     def test_tampered_verdict_fails(self):
         r = self.agent.check_action_signed(ACTION)
         r["receipt"]["payload"]["allow"] = True
