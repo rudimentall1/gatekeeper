@@ -59,8 +59,9 @@
     for (const a of body.querySelectorAll("a[href]")) {
       if (a.dataset.gkChecked) continue;
       a.dataset.gkChecked = "1";
-      const txt = (a.textContent || "").trim();
-      const m = txt.match(/^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[\/:?#]|$)/i);
+      // NFKC and no zero-width/format characters, so look-alike or padded text cannot dodge the comparison.
+      const txt = (a.textContent || "").normalize("NFKC").replace(/[\u200b-\u200f\u2060\u180e\ufeff\u202a-\u202e\u2066-\u2069]/g, "").trim();
+      const m = txt.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?:[\/:?#]|$)/iu);
       let host = "";
       try { host = new URL(a.href).hostname; } catch { continue; }
       const regHost = D.registrable(host.toLowerCase().replace(/\.$/, ""));

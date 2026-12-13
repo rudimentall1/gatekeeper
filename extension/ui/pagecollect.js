@@ -2,7 +2,7 @@
 // Returns what a reader sees, and separately what only a machine sees (hidden text, comments, alt/title/aria-label),
 // which is where instructions aimed at AI browsing agents are usually planted.
 export function collectPage() {
-  const MAX = 24000;
+  const MAX = 400000; // sanity cap only; the popup analyses it in chunks, so nothing is skipped below this
   const body = document.body;
   if (!body) return { text: "", hidden_text: "", links: [], title: document.title || "", url: location.href };
   const isHidden = (el) => {
@@ -43,5 +43,6 @@ export function collectPage() {
     if (links.length >= 200) break;
     links.push({ href: a.href, text: (a.textContent || "").trim().slice(0, 200), hidden: isHidden(a) });
   }
-  return { text: visible.join("\n").slice(0, MAX), hidden_text: hidden.join("\n").slice(0, MAX), links, title: document.title || "", url: location.href };
+  const vt = visible.join("\n"), ht = hidden.join("\n");
+  return { text: vt.slice(0, MAX), hidden_text: ht.slice(0, MAX), truncated: vt.length > MAX || ht.length > MAX, links, title: document.title || "", url: location.href };
 }

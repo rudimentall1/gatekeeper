@@ -57,7 +57,21 @@ async function drawLedger() {
     small.textContent = row.methods.map((m) => m.mask).join(", ") || "no payment details";
     const del = document.createElement("button"); del.type = "button"; del.textContent = "Forget";
     del.addEventListener("click", async () => { LG.forget(ledger, row.domain, nowIso()); await saveLedger(ledger); drawLedger(); });
-    d.append(small, del);
+    d.append(small);
+    if (!row.trusted) {
+      const re = document.createElement("button"); re.type = "button"; re.textContent = "Re-confirm";
+      re.addEventListener("click", async () => {
+        if ((prompt("Imported, not trusted yet. Type the domain to trust it again: " + row.domain) || "").trim().toLowerCase() !== row.domain) return;
+        const now = nowIso();
+        const accounts = Object.entries(ledger.methods[row.domain] || {}).map(([key, v]) => ({ kind: v.kind, key, mask: v.mask }));
+        LG.confirmSender(ledger, { domain: row.domain, name: "", email: "", now });
+        if (accounts.length) LG.confirmMethods(ledger, { domain: row.domain, methods: accounts, now });
+        await saveLedger(ledger); drawLedger();
+      });
+      d.append(re);
+      small.textContent += " (imported: not trusted)";
+    }
+    d.append(del);
     box.appendChild(d);
   }
 }
@@ -87,14 +101,33 @@ $("page").addEventListener("click", async () => {
     const [tab] = await api.tabs.query({ active: true, currentWindow: true });
     if (!tab || !/^https?:/.test(tab.url || "")) { $("result").textContent = "Open a normal web page first."; return; }
     const [{ result: page }] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: collectPage });
-    const msg = { id: "page", source: "web", from: "", reply_to: "", subject: page.title, auth: "", has_headers: false,
-      text: page.text, hidden_text: page.hidden_text, links: page.links, attachments: [], date: "" };
-    const r = analyze(msg, await getLedger());
+    const ledger0 = await getLedger();
+    const CH = 20000, MAXCH = 20;
+    const rank = { ok: 0, check: 1, danger: 2 };
+    let r = null;
+    const chunks = Math.min(MAXCH, Math.max(1, Math.ceil(Math.max(page.text.length, page.hidden_text.length) / CH)));
+    for (let i = 0; i < chunks; i++) {
+      const msg = { id: "page", source: "web", from: "", reply_to: "", subject: page.title,
+        auth: "", has_headers: false, text: page.text.slice(i * CH, (i + 1) * CH), hidden_text: page.hidden_text.slice(i * CH, (i + 1) * CH),
+        links: i === 0 ? page.links : [], attachments: [], date: "" };
+      const part = analyze(msg, ledger0);
+      if (!r) r = part;
+      else {
+        if (rank[part.verdict] > rank[r.verdict]) { r.verdict = part.verdict; r.action = part.action; }
+        const have = new Set(r.findings.map((f) => f.code));
+        for (const f of part.findings) if (!have.has(f.code)) { r.findings.push(f); have.add(f.code); }
+      }
+    }
+    // A page with an enormous amount of hidden text is itself a red flag, and anything past the cap was not read.
+    if (page.truncated || chunks === MAXCH || page.hidden_text.length > 100000) {
+      if (r.verdict === "ok") r.verdict = "check";
+      r.limited = true;
+    }
     current = { result: r, text: page.text };
     renderResult($("result"), r, lang);
     $("learnRow").classList.add("hidden");
     const hid = page.hidden_text.length;
-    $("note").textContent = "Scanned " + new URL(page.url).host + " on this device: " + page.text.length + " visible and " + hid + " hidden characters read.";
+    $("note").textContent = (r.limited ? "This page is huge or hides a lot of text; not everything was read, treat it with care. " : "") + "Scanned " + new URL(page.url).host + " on this device: " + page.text.length + " visible and " + hid + " hidden characters read.";
   } catch (e) {
     $("result").textContent = "Could not read this page (browser pages and the store cannot be scanned).";
   }
@@ -113,7 +146,13 @@ $("file").addEventListener("change", async () => {
     const incoming = LG.normalise(JSON.parse(await f.text()));
     const chain = LG.verifyChain(incoming);
     if (!chain.ok) { $("chain").textContent = "Import refused: the audit chain in that file is broken (it was edited)."; return; }
-    if (!confirm("Replace your ledger with this file? It has " + Object.keys(incoming.senders).length + " senders. Only import a file you exported yourself.")) return;
+    if (!confirm("Replace your ledger with this file? It has " + Object.keys(incoming.senders).length + " senders. Nothing in it will be trusted until you re-confirm each sender.")) return;
+    // The hash chain only shows a file is internally consistent: anyone can compute one. So an imported ledger
+    // is never trusted as it stands. Every sender and account arrives untrusted and must be re-confirmed by you.
+    const now = nowIso();
+    for (const sd of Object.values(incoming.senders)) sd.trusted = false;
+    for (const ms of Object.values(incoming.methods)) for (const m of Object.values(ms)) m.trusted = false;
+    LG.audit(incoming, "import_untrusted", "*", now, Object.keys(incoming.senders).length);
     await saveLedger(incoming); drawLedger();
   } catch { $("chain").textContent = "Import refused: not a Gatekeeper ledger."; }
   $("file").value = "";
