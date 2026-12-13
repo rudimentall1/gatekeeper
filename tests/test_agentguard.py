@@ -182,6 +182,24 @@ class ActionTests(unittest.TestCase):
         r = AG.check_action({"type": "pay", "domain": "utilityco.com", "destination": IBAN_B + " " + IBAN_A}, led)
         self.assertEqual(r["verdict"], "danger")
 
+    def test_conflicting_target_fields_are_danger(self):
+        r = AG.check_action({"type": "pay", "domain": "utilityco.com", "destination": IBAN_A, "iban": IBAN_B}, ledger_with())
+        self.assertEqual(r["verdict"], "danger")
+        self.assertFalse(r["allow"])
+
+    def test_target_only_in_other_field_is_checked(self):
+        r = AG.check_action({"type": "pay", "domain": "utilityco.com", "iban": IBAN_B}, ledger_with())
+        self.assertEqual(r["verdict"], "danger")
+
+    def test_url_userinfo_and_backslash_blocked(self):
+        for rec in ("https://utilityco.com@evil.test/x", "https://evil.test\\@utilityco.com", "https://utilityco.com%40evil.test"):
+            self.assertFalse(AG.check_action({"type": "post", "recipient": rec}, ledger_with())["allow"], rec)
+
+    def test_bad_amount_not_ok(self):
+        for amt in ("abc", -5, float("nan"), "1e999", 0):
+            r = AG.check_action({"type": "pay", "domain": "utilityco.com", "destination": IBAN_A, "amount": amt, "currency": "EUR"}, ledger_with())
+            self.assertFalse(r["allow"], amt)
+
     def test_unknown_action_not_allowed(self):
         self.assertFalse(AG.check_action({"type": "launch"}, ledger_with())["allow"])
 

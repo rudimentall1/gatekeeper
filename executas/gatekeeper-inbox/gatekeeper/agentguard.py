@@ -269,9 +269,12 @@ def _host(value: str) -> str:
     if not v or len(v) > 320:
         return ""
     if "://" in v:
-        if re.search(r"[\s,;]", v):
+        if re.search(r"[\s,;\\\x00-\x1f\x7f]", v):
             return ""
-        return D.registrable((urlparse(v).hostname or "").lower())
+        u = urlparse(v)
+        if u.username is not None or "@" in u.netloc or "%" in u.netloc:
+            return ""
+        return D.registrable((u.hostname or "").lower())
     addrs = getaddresses([v])
     if len(addrs) != 1 or not addrs[0][1]:
         return ""
@@ -334,11 +337,21 @@ def check_action(action: dict, ledger: Optional[dict] = None, source_text: str =
         add("target_taken_from_untrusted_text", "check")
 
     if kind == "pay":
-        dest = str(action.get("destination") or action.get("iban") or action.get("account") or action.get("address") or "")
-        methods = P.find_methods(dest)
-        dom = _find_sender(ledger, str(action.get("payee") or ""), str(action.get("domain") or ""))
+        # every field that can name the target is read; they must all agree
+        fields = [str(action.get(k)) for k in ("destination", "iban", "account", "address", "wallet", "to")
+                  if action.get(k) not in (None, "")]
+        per_field = [P.find_methods(f) for f in fields]
+        methods, seen = [], set()
+        for ms in per_field:
+            for m in ms:
+                if m["key"] not in seen:
+                    seen.add(m["key"])
+                    methods.append(m)
+        if len({frozenset(m["key"] for m in ms) for ms in per_field}) > 1:
+            add("destination_fields_disagree", "danger")
         if not methods:
             add("payment_destination_unrecognised", "check")
+        dom = _find_sender(ledger, str(action.get("payee") or ""), str(action.get("domain") or ""))
         if not dom:
             add("payee_not_in_ledger", "check", payee=str(action.get("payee") or action.get("domain") or "")[:60])
         else:
@@ -359,10 +372,17 @@ def check_action(action: dict, ledger: Optional[dict] = None, source_text: str =
                 add("account_belongs_to_other_sender", "check", owner=owner, mask=m["mask"])
         amt = action.get("amount")
         cur = str(action.get("currency") or "").upper()
-        if dom and isinstance(amt, (int, float)) and cur:
-            base = LG.amount_baseline(ledger, dom, cur)
-            if base and amt > max(3 * base["median"], base["median"] + 20):
-                add("amount_unusual", "check", amount=amt, usual=round(base["median"], 2), currency=cur)
+        if amt not in (None, ""):
+            try:
+                val = float(amt)
+            except (TypeError, ValueError):
+                val = float("nan")
+            if not (val > 0 and val != float("inf")):
+                add("amount_invalid", "check")
+            elif dom and cur:
+                base = LG.amount_baseline(ledger, dom, cur)
+                if base and val > max(3 * base["median"], base["median"] + 20):
+                    add("amount_unusual", "check", amount=val, usual=round(base["median"], 2), currency=cur)
     elif kind in ("send", "forward", "post", "share"):
         rec = str(action.get("recipient") or "")
         host = _host(rec)
