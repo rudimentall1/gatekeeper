@@ -122,6 +122,16 @@ export class App {
     });
     $("forget").addEventListener("click", () => { localStorage.removeItem(KEY); App.drawLedger(); });
     const rb = document.getElementById("resetai");
+    // shown only while the selected AI profile is Otari; hidden once another provider is selected
+    const otariSelected = () => {
+      try {
+        const st = JSON.parse(localStorage.getItem("nsweb-byok-profiles-v1") || "null");
+        const p = st && (st.profiles || []).find((x) => x.id === st.selectedId);
+        return !!p && /otari/i.test(String(p.name || "") + String(p.router || ""));
+      } catch { return false; }
+    };
+    const syncReset = () => { if (rb) rb.parentElement.hidden = !otariSelected(); };
+    syncReset(); setInterval(syncReset, 1000);
     if (rb) rb.addEventListener("click", () => {
       // clear the saved AI provider/key (organiser runtime storage names) and reload
       try { for (const k of Object.keys(localStorage)) if (/byok|otari|openrouter/i.test(k)) localStorage.removeItem(k); } catch {}
