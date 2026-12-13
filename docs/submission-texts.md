@@ -25,7 +25,7 @@ It also protects AI agents: `scan_untrusted_text` (MCP) tells an agent whether a
 4. MCP: call `scan_untrusted_text` on a page with a hidden "ignore previous instructions" line.
 
 ## Что сделано в период хакатона
-(Подставьте даты периода конкретного хакатона.) MCP server, Telegram bot, local HTTP API, browser extension, Anna AI layer (ask box, second reading, briefing), seven UI languages, 80 automated tests. The core rule engine existed before; everything listed here was built or substantially rewritten from December 2026.
+(Подставьте даты периода конкретного хакатона.) MCP server, Telegram bot, local HTTP API, browser extension 0.3.0 (Chrome and Firefox), independent local agent with signed decisions, Open Agentic Web site, seven UI languages, about 200 automated tests. The core rule engine existed before; everything listed here was built or substantially rewritten from December 2026.
 
 ## Ссылки
 - Repository: https://github.com/rudimentall1/gatekeeper
@@ -38,5 +38,5 @@ Pasted-text checks have no sender headers. Detection phrase lists are hand-writt
 ## Под конкретные площадки
 - **Open Agentic Web (Cognizant/Mozilla):** упор на MCP `scan_untrusted_text` и расширение: защита браузерных агентов от скрытых инструкций. Нужен open source (есть, MIT) и описание, что обновлено после 2026-11-11.
 - **Bittensor (HackQuest), трек Dev Tools:** старый код допустим, если раскрыт в README и форме. Укажите, что ядро существовало раньше, интеграции новые.
-- **Twilio Voice AI:** нужна новая фича, которой нет: транскрипт звонка в `check_message`. Без неё не подавать.
+- **Twilio Voice AI:** отменено решением владельца (платный номер). Код `voice/` остаётся в репозитории, не заявлять как проверенную функцию.
 - **NLnet:** форма спрашивает про генерацию кода ИИ. Отвечайте честно: репозиторий разрабатывался с помощью Claude Code, это видно по `Co-Authored-By` в коммитах.
