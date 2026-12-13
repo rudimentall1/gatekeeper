@@ -110,6 +110,16 @@ class Agent:
                 action[k] = group_iban(action[k])
         return AG.check_action(action, self.ledger(), source_text)
 
+    def check_action_signed(self, action: dict, source_text: str = "") -> dict:
+        """check_action plus an Ed25519 receipt bound to the exact action (key lives in the agent home, 0600)."""
+        from . import receipt as RC
+        res = self.check_action(action, source_text)
+        key = RC.load_or_create_key(self.store.home / "signing.key")
+        head = (self.ledger().get("audit") or [{}])[-1].get("h", "")
+        res["receipt"] = RC.sign_decision(key, action, res, head)
+        res["public_key"] = RC.public_key_b64(key)
+        return res
+
     def sanitize(self, text: str) -> dict:
         return AG.sanitize(text)
 

@@ -55,7 +55,19 @@ details, never the raw IBAN.
 Ledger-modifying commands (`add-sender`, `confirm-methods`, `forget`, and `scan --learn`) are CLI-only. They ask
 `y/N` on a terminal and refuse when stdin is not a terminal unless a human passes `--yes`. MCP and HTTP cannot write the ledger.
 `scan --learn` learns only from mails with a clean verdict and passing SPF+DKIM or DMARC in the topmost
-`Authentication-Results` header.
+`Authentication-Results` header, and still asks a human to approve every new sender (headers in a local file can be forged).
+
+## Signed decisions (optional, needs `pip install cryptography`)
+
+```
+python -m agent action --sign --json '{"type":"pay","domain":"utilityco.com","destination":"DE89 3704 0044 0532 0130 00"}' > out.json
+python -m agent verify-receipt out.json --public-key <public_key from out.json> --action '<same action JSON>'
+```
+
+The receipt is an Ed25519 signature over the verdict, the reason codes and a fingerprint of the exact action, valid for
+5 minutes. Same envelope as Verigate attestations, so a policy gate can require "a fresh, allow=true Gatekeeper receipt
+for exactly this action" before an agent is allowed to pay. Anyone with the public key can verify it offline. The key
+lives in `~/.gatekeeper/signing.key` (0600).
 
 ## Honest limits
 

@@ -110,6 +110,10 @@ def build_parser() -> argparse.ArgumentParser:
     ac = sub.add_parser("action", help="may an agent do this? (pay/send/forward/post/share)")
     ac.add_argument("--json", dest="action_json", required=True)
     ac.add_argument("--source", help="file with the untrusted text the action came from")
+    ac.add_argument("--sign", action="store_true", help="attach an Ed25519-signed receipt bound to this exact action")
+    vr = sub.add_parser("verify-receipt", help="verify a signed receipt offline with the issuer's public key")
+    vr.add_argument("receipt", help="path to receipt JSON"); vr.add_argument("--public-key", required=True)
+    vr.add_argument("--action", help="JSON of the action the receipt must be bound to")
     l = sub.add_parser("ledger", help="the personal ledger of verified senders and payment details")
     ls = l.add_subparsers(dest="lcmd", required=True)
     ls.add_parser("list")
@@ -181,9 +185,16 @@ def _run(agent: Agent, args) -> int:
         if not isinstance(action, dict):
             raise ValueError("--json must be an object")
         src = Path(args.source).read_text(encoding="utf-8", errors="replace")[:MAX_READ] if args.source else ""
-        r = agent.check_action(action, src)
+        r = agent.check_action_signed(action, src) if args.sign else agent.check_action(action, src)
         _out(r)
         return EXIT[r["verdict"]]
+    if cmd == "verify-receipt":
+        from . import receipt as RC
+        rec = json.loads(Path(args.receipt).read_text(encoding="utf-8"))
+        rec = rec.get("receipt", rec)
+        ok, why = RC.verify_receipt(rec, args.public_key, json.loads(args.action) if args.action else None)
+        print(("VALID: " if ok else "INVALID: ") + why)
+        return 0 if ok else 2
     if cmd == "ledger":
         return _ledger(agent, args)
     if cmd == "serve-http":
