@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "gatekeeper_desk",
+      "front_man": "gatekeeper_front",
+      "aliases": [
+        "gatekeeper_desk",
+        "gatekeeper_front"
+      ],
+      "url": "gatekeeper_desk"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
