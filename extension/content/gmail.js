@@ -32,6 +32,8 @@
     const senderEl = box.querySelector(SEL.sender);
     const email = senderEl ? (senderEl.getAttribute("email") || "") : "";
     const name = senderEl ? (senderEl.getAttribute("name") || senderEl.textContent || "") : "";
+    // The display name is chosen by the sender. Keep "<", ">" and "@" out of it so it cannot smuggle a second address.
+    const cleanName = String(name).replace(/[<>"@,;]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
     const subject = (document.querySelector(SEL.subject) || {}).textContent || "";
     const hidden = [], links = [];
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
@@ -45,7 +47,7 @@
       links.push({ href: a.getAttribute("href") || "", text: (a.textContent || "").trim(), hidden: isHidden(a, body) });
     }
     return {
-      id: "gmail-dom", source: "web", from: name && email ? `${name} <${email}>` : (email || name), reply_to: "", subject,
+      id: "gmail-dom", source: "web", from: cleanName && email ? `${cleanName} <${email}>` : (email || cleanName), reply_to: "", subject,
       auth: "", has_headers: false, text: text.slice(0, 24000), hidden_text: hidden.join("\n").slice(0, 24000), links, attachments: [], date: "",
     };
   }

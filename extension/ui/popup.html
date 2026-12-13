@@ -25,7 +25,10 @@ ul{margin:4px 0;padding-left:18px}li.danger{color:var(--danger)}li.warn{color:va
   <textarea id="text" placeholder="Paste a message, email or invoice text…"></textarea>
   <div class="row"><button id="go" class="primary" type="button">Check</button><button id="useLast" type="button">Last selection</button></div>
   <div id="result"></div>
-  <div id="learnRow" class="row hidden"><button id="trust" type="button"></button></div>
+  <div id="learnRow" class="hidden">
+    <p class="hint" id="learnInfo"></p>
+    <div class="row"><input id="typed" autocomplete="off" placeholder="type the domain to confirm" style="flex:1;padding:6px"><button id="trust" type="button" disabled>Trust</button></div>
+  </div>
   <p id="note" class="hint"></p>
 </section>
 <section id="vLedger" class="hidden">

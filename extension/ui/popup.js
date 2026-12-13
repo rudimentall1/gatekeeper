@@ -30,10 +30,16 @@ async function run(text) {
   current = { result: r, text };
   renderResult($("result"), r, lang);
   $("note").textContent = note;
-  // Offer to remember a sender only for a clean message, and only on an explicit click.
+  // Offer to remember a sender only for a clean message. Pasted text can carry forged headers, so nothing is taken
+  // on trust: the user must type the domain themselves, and the account is shown masked for them to compare.
   const canLearn = r.verdict === "ok" && r.from && r.from.domain && (r.facts.methods.length || r.kind === "bill");
   $("learnRow").classList.toggle("hidden", !canLearn);
-  if (canLearn) $("trust").textContent = "I verified this by phone — trust " + r.from.domain;
+  $("typed").value = ""; $("trust").disabled = true;
+  if (canLearn) {
+    const masks = (r.facts.methods || []).map((m) => m.mask).join(", ");
+    $("learnInfo").textContent = "Only after you confirmed this by phone or on the company's own site. Sender domain: " +
+      r.from.domain + (masks ? "; account: " + masks : "") + ". Type the domain to confirm.";
+  }
 }
 
 async function drawLedger() {
@@ -57,8 +63,12 @@ async function drawLedger() {
 
 $("go").addEventListener("click", () => { const t = $("text").value.trim(); if (t) run(t); });
 $("useLast").addEventListener("click", async () => { const l = await getLast(); if (l) { $("text").value = l.text; run(l.text); } });
+$("typed").addEventListener("input", () => {
+  const d = current && current.result.from ? current.result.from.domain : "";
+  $("trust").disabled = !d || $("typed").value.trim().toLowerCase() !== d;
+});
 $("trust").addEventListener("click", async () => {
-  if (!current) return;
+  if (!current || $("trust").disabled) return;
   const r = current.result, ledger = await getLedger(), now = nowIso();
   LG.confirmSender(ledger, { domain: r.from.domain, name: r.from.name || "", email: r.from.email || "", now });
   const methods = (r.facts.methods || []).map((m) => ({ kind: m.kind, key: m.key, mask: m.mask }));
