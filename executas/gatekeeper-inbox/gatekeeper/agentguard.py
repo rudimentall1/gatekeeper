@@ -390,12 +390,12 @@ def check_action(action: dict, ledger: Optional[dict] = None, source_text: str =
             if not (val > 0 and val != float("inf")):
                 add("amount_invalid", "check")
                 val = None
-        if val is not None and dom and cur:
-            base = LG.amount_baseline(ledger, dom, cur)
-            if base and val > max(3 * base["median"], base["median"] + 20):
-                add("amount_unusual", "check", amount=val, usual=round(base["median"], 2), currency=cur)
-        if history and (val is None or not cur or cur not in history) and not any(r["code"] in ("amount_invalid", "amount_unusual") for r in reasons):
-            # this payee has amount history, so a payment we cannot compare against it is not "ok"
+        base = LG.amount_baseline(ledger, dom, cur) if (val is not None and dom and cur) else None
+        if base and val > max(3 * base["median"], base["median"] + 20):
+            add("amount_unusual", "check", amount=val, usual=round(base["median"], 2), currency=cur)
+        elif history and base is None and not any(r["code"] == "amount_invalid" for r in reasons):
+            # the payee has amount history, but this payment cannot be compared with a baseline
+            # (no amount, no currency, other currency, or too few past amounts): not "ok"
             add("amount_not_comparable", "check", currency=cur or "")
     elif kind in ("send", "forward", "post", "share"):
         rec = str(action.get("recipient") or "")

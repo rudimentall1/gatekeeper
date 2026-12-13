@@ -208,6 +208,12 @@ class ActionTests(unittest.TestCase):
         for extra in ({}, {"amount": 100}, {"amount": 100, "currency": "USD"}, {"amount": 900, "currency": "EUR"}):
             self.assertFalse(AG.check_action({**base, **extra}, led)["allow"], extra)
 
+    def test_thin_history_is_not_a_free_pass(self):
+        led = ledger_with()
+        led["amounts"]["utilityco.com"] = {"EUR": [100.0, 110.0]}  # fewer than 3 amounts: no baseline
+        r = AG.check_action({"type": "pay", "domain": "utilityco.com", "destination": IBAN_A, "amount": 5000, "currency": "EUR"}, led)
+        self.assertFalse(r["allow"])
+
     def test_unknown_action_not_allowed(self):
         self.assertFalse(AG.check_action({"type": "launch"}, ledger_with())["allow"])
 
