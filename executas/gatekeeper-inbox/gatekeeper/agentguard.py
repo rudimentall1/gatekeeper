@@ -19,6 +19,7 @@ import binascii
 import re
 import secrets
 from typing import Optional
+from email.utils import getaddresses
 from urllib.parse import urlparse
 
 from . import domains as D
@@ -64,7 +65,8 @@ DELIMITER_ESCAPE = re.compile(
 )
 
 _TAG_CHARS = re.compile("[\U000E0000-\U000E007F]")
-_FLAG_SEQUENCE = re.compile("\U0001F3F4[\U000E0020-\U000E007E]+\U000E007F")  # legitimate subdivision-flag emoji
+# The only emoji that legitimately use tag characters: England, Scotland, Wales. Any other tag run is smuggling.
+_FLAG_SEQUENCE = re.compile("\U0001F3F4(?:" + "|".join("".join(chr(0xE0000 + ord(c)) for c in n) for n in ("gbeng", "gbsct", "gbwls")) + ")\U000E007F")
 _BIDI = re.compile("[‪-‮⁦-⁩]")
 _ZERO_WIDTH = re.compile("[​⁠﻿᠎]")
 _B64 = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{24,}={0,2}(?![A-Za-z0-9+/=])")
@@ -257,17 +259,36 @@ def spotlight(text: str) -> dict:
 _RANK = {"ok": 0, "check": 1, "danger": 2}
 
 
+_EMAIL = re.compile(r"^[^@\s,;<>()\[\]\\\"]+@([^@\s,;<>()\[\]\\\"]+)$")
+
+
 def _host(value: str) -> str:
+    """Registrable domain of ONE address or URL. Returns '' when the value is ambiguous (several addresses,
+    stray separators, a second '@'), so callers treat it as unverifiable instead of guessing."""
     v = (value or "").strip()
-    if "@" in v and "://" not in v:
-        v = v.rsplit("@", 1)[-1]
-    elif "://" in v:
-        v = urlparse(v).hostname or ""
-    return D.registrable(v.lower().strip("<>[]() ")) if v else ""
+    if not v or len(v) > 320:
+        return ""
+    if "://" in v:
+        if re.search(r"[\s,;]", v):
+            return ""
+        return D.registrable((urlparse(v).hostname or "").lower())
+    addrs = getaddresses([v])
+    if len(addrs) != 1 or not addrs[0][1]:
+        return ""
+    m = _EMAIL.match(addrs[0][1])
+    if not m or re.search(r"[,;]", v.replace(addrs[0][0], "", 1)):
+        return ""
+    return D.registrable(m.group(1).lower().strip("."))
+
+
+def _dom(value: str) -> str:
+    """Like _host but also accepts a bare domain."""
+    v = (value or "").strip()
+    return _host(v) or (_host("x@" + v) if v and "@" not in v and "://" not in v else "")
 
 
 def _find_sender(ledger: dict, payee: str, domain: str) -> str:
-    dom = _host(domain) if domain else ""
+    dom = _dom(domain)
     if dom and dom in ledger["senders"]:
         return dom
     name = (payee or "").strip().lower()
@@ -278,11 +299,14 @@ def _find_sender(ledger: dict, payee: str, domain: str) -> str:
     return ""
 
 
-def check_action(action: dict, ledger: Optional[dict] = None, source_text: str = "") -> dict:
+def check_action(action: dict, ledger: Optional[dict] = None, source_text: str = "", *,
+                 allowed_recipients: Optional[list] = None) -> dict:
     """Decide whether an agent may carry out ``action``.
 
     action: {"type": "pay"|"send"|"forward"|"post"|"share", "payee"?, "domain"?, "destination"? (IBAN / address),
              "amount"?, "currency"?, "recipient"? (email or URL)}
+    allowed_recipients: addresses/domains the OPERATOR allows. Pass it from trusted configuration only; any such
+    list inside ``action`` is written by the agent and is ignored.
     source_text: the untrusted text the agent was reading when it formed the action (optional but recommended).
     Returns {"verdict": ok|check|danger, "allow": bool, "reasons": [...]}. Only ``ok`` means go ahead."""
     ledger = LG.normalise(ledger)
@@ -320,8 +344,10 @@ def check_action(action: dict, ledger: Optional[dict] = None, source_text: str =
         else:
             trusted = LG.trusted_methods(ledger, dom)
             keys = {m["key"] for m in methods}
-            if trusted and keys & set(trusted):
-                pass  # exactly what the user verified
+            if trusted and len(keys) == 1 and keys <= set(trusted):
+                pass  # exactly the one destination the user verified
+            elif len(keys) > 1:
+                add("several_destinations", "check", payee=dom)
             elif trusted and methods:
                 add("payment_details_mismatch", "danger", payee=dom,
                     old=[v["mask"] for v in trusted.values()][:3], new=[m["mask"] for m in methods][:3])
@@ -340,9 +366,9 @@ def check_action(action: dict, ledger: Optional[dict] = None, source_text: str =
     elif kind in ("send", "forward", "post", "share"):
         rec = str(action.get("recipient") or "")
         host = _host(rec)
-        allow = {_host(x) for x in (action.get("allowed_recipients") or [])}
+        allow = {h for h in (_dom(str(x)) for x in (allowed_recipients or [])) if h}
         if not host:
-            add("recipient_missing", "check")
+            add("recipient_missing_or_ambiguous", "check")
         elif host not in allow and not LG.is_known(ledger, host):
             add("recipient_unknown", "check", recipient=host)
     else:
