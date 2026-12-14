@@ -352,7 +352,7 @@ class StoreTests(Base):
     def test_atomic_roundtrip_and_no_tmp_left(self):
         self.store.save("ledger", {"v": 1, "x": "é"})
         self.assertEqual(self.store.load("ledger", None), {"v": 1, "x": "é"})
-        self.assertEqual([p.name for p in self.store.home.iterdir()], ["ledger.json"])
+        self.assertEqual(sorted(p.name for p in self.store.home.iterdir()), ["ledger.json", "ledger.key"])  # key file is expected
         if os.name == "posix":
             self.assertEqual(oct((self.store.home / "ledger.json").stat().st_mode & 0o777), "0o600")
 

@@ -6,6 +6,8 @@ half a file. Mode 0600 is applied where the OS supports it (a no-op on most Wind
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -29,13 +31,47 @@ class Store:
     def _path(self, name: str) -> Path:
         return self.home / f"{name}.json"
 
+    # The ledger (trusted senders and payment accounts) is sealed with an HMAC key kept in its own file, not in
+    # the ledger. A ledger file edited or replaced by something without that key fails the check and is read as
+    # EMPTY: nothing is trusted, so every payee falls back to "check". Old unsealed ledgers are read as empty too.
+    def _key(self) -> bytes:
+        path = self.home / "ledger.key"
+        try:
+            return bytes.fromhex(path.read_text(encoding="ascii").strip())
+        except (OSError, ValueError):
+            pass
+        self.home.mkdir(parents=True, exist_ok=True)
+        key = secrets.token_bytes(32)
+        try:
+            fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            return bytes.fromhex(path.read_text(encoding="ascii").strip())
+        with os.fdopen(fd, "w", encoding="ascii") as fh:
+            fh.write(key.hex())
+        return key
+
+    def _seal(self, data: dict) -> str:
+        body = {k: data.get(k) for k in ("senders", "methods", "audit", "audit_base")}
+        raw = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        return hmac.new(self._key(), raw, hashlib.sha256).hexdigest()
+
     def load(self, name: str, default: Any) -> Any:
         try:
-            return json.loads(self._path(name).read_text(encoding="utf-8"))
+            data = json.loads(self._path(name).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return default
+        if name == "ledger":
+            if not isinstance(data, dict) or not isinstance(data.get("seal"), str):
+                return default
+            if not hmac.compare_digest(data["seal"], self._seal(data)):
+                return default
+            data = {k: v for k, v in data.items() if k != "seal"}
+        return data
 
     def save(self, name: str, data: Any) -> None:
+        if name == "ledger" and isinstance(data, dict):
+            data = dict(data)
+            data["seal"] = self._seal(data)
         self.home.mkdir(parents=True, exist_ok=True)
         try:
             os.chmod(self.home, 0o700)
